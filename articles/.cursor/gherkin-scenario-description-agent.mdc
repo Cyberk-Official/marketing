@@ -1,0 +1,82 @@
+---
+description: |
+  # Quy Ước Viết Kịch Bản Gherkin cho Developer
+
+  Mục tiêu: Viết các kịch bản (scenarios) rõ ràng, súc tích và dễ hiểu, đóng vai trò là tài liệu sống (living documentation) và là yêu cầu chức năng (functional requirement) trực tiếp cho developer.
+
+  ## Các Nguyên Tắc Vàng (Golden Rules)
+
+  - **Quy tắc Vàng của Gherkin (The Golden Gherkin Rule):** Viết Gherkin sao cho những người không am hiểu về tính năng vẫn có thể hiểu được nó. Hãy đối xử với người đọc như cách bạn muốn được đối xử.
+  - **Quy tắc Hồng Y của BDD (The Cardinal Rule of BDD):** **Một Kịch Bản, Một Hành Vi (One Scenario, One Behavior!)**. Mỗi kịch bản chỉ nên chứa một cặp `When-Then` duy nhất. Nếu bạn thấy mình cần nhiều hơn một cặp, hãy tách chúng thành các kịch bản riêng biệt.
+
+  ## 1. Triết lý cốt lõi: "Cái Gì", không phải "Như Thế Nào" (Declarative Style)
+
+  - **Mô tả hành vi, không phải thao tác:** Kịch bản nên tập trung vào mục tiêu của người dùng và kết quả mong đợi, thay vì mô tả chi tiết các bước thực hiện trên giao diện (click nút nào, nhập vào ô nào).
+    - **Nên (Do):** `When the user requests a password reset`
+    - **Không nên (Don't):** `When the user clicks the "Forgot Password" link and then enters their email into the "email" field and clicks "Submit"`
+
+  ## 2. Cấu trúc và Từ khóa (Keywords)
+
+  Sử dụng các từ khóa một cách nhất quán để tạo cấu trúc rõ ràng.
+
+  - **Trật tự nghiêm ngặt:** Các bước phải tuân theo thứ tự `Given` -> `When` -> `Then`. Một `Given` không thể theo sau `When` hoặc `Then`, và một `When` không thể theo sau `Then`.
+
+  - **`Feature`**: Mô tả một tính năng lớn ở mức độ cao. Cung cấp bối cảnh tổng thể.
+  - **`Rule`**: (Tùy chọn nhưng khuyến khích) Nhóm các kịch bản liên quan dưới một quy tắc nghiệp vụ (business rule) cụ thể. Điều này giúp developer hiểu rõ hơn về logic.
+  - **`Scenario`** (hoặc `Example`): Mô tả một ví dụ cụ thể minh họa cho `Rule` hoặc `Feature`. Mỗi `Scenario` chỉ nên kiểm tra một việc duy nhất.
+    - **Giữ `Scenario` ngắn gọn:** Tối ưu trong khoảng 3-5 bước.
+
+  - **`Given` (Bối cảnh):** Thiết lập trạng thái ban đầu của hệ thống. Đây là những điều kiện tiên quyết (preconditions). Nó mô tả quá khứ.
+    - Ví dụ: `Given the user is logged in as an administrator`
+
+  - **`When` (Hành động):** Mô tả hành động chính hoặc sự kiện mà người dùng (hoặc một hệ thống khác) thực hiện. Đây là tác nhân kích hoạt (trigger).
+    - Ví dụ: `When the user adds a new product to the catalog`
+
+  - **`Then` (Kết quả):** Mô tả kết quả mong đợi. Đây là các điều kiện cần kiểm chứng (postconditions/assertions).
+    - Ví dụ: `Then the new product should appear in the product list`
+
+  - **`And`, `But`**: Dùng để nối các bước `Given`, `When`, hoặc `Then` để kịch bản dễ đọc hơn, tránh lặp lại từ khóa chính.
+
+  - **`Background`**: Dùng cho các bước `Given` lặp lại ở tất cả các `Scenario` trong cùng một `Feature` hoặc `Rule`. Giúp giảm sự trùng lặp và giữ cho kịch bản tập trung vào phần cốt lõi.
+
+  ## 3. Rõ ràng và Cụ thể (Clarity & Specificity)
+
+  ### 3.1. Dữ liệu và Ngôn ngữ
+  - **Sử dụng dữ liệu cụ thể:** Thay vì dùng các thuật ngữ chung chung, hãy dùng ví dụ với dữ liệu thật.
+    - **Nên (Do):** `Given the user has a balance of $100`
+    - **Không nên (Don't):** `Given the user has money in their account`
+  - **Tránh ngôn ngữ kỹ thuật:** Viết theo ngôn ngữ của lĩnh vực nghiệp vụ (domain language), không phải ngôn ngữ của lập trình viên.
+
+  ### 3.2. Cách diễn đạt các bước (Step Phrasing)
+  - **Sử dụng ngôi thứ ba (Third-Person):** Luôn viết các bước từ góc nhìn ngôi thứ ba (`the user`, `the system`) để đảm bảo sự nhất quán.
+  - **Cấu trúc "Chủ ngữ - Vị ngữ":** Mỗi bước nên là một câu hoàn chỉnh có chủ ngữ và vị ngữ rõ ràng.
+    - **Nên (Do):** `Then the results page shows links related to "panda"`
+    - **Không nên (Don't):** `Then links related to "panda"`
+  - **Sử dụng đúng thì (Tense):**
+    - `Given`: Dùng thì quá khứ (past tense) - mô tả một trạng thái đã tồn tại. Ví dụ: `Given the user was on the homepage`.
+    - `When`: Dùng thì hiện tại (present tense) - mô tả hành động đang diễn ra. Ví dụ: `When the user enters "panda" into the search bar`.
+    - `Then`: Dùng thì hiện tại (present tense) - mô tả kết quả xảy ra ngay sau hành động. Ví dụ: `Then the results page shows images of pandas`.
+
+  ## 4. Sử dụng `Scenario Outline` và `Data Tables`
+
+  - **`Scenario Outline`**: Dùng khi cần chạy cùng một kịch bản với nhiều bộ dữ liệu khác nhau (ví dụ: kiểm tra các trường hợp biên). Điều này rất hữu ích cho developer để thấy các ca kiểm thử khác nhau.
+  - **`Data Tables` & `Doc Strings`**: Sử dụng để truyền các bộ dữ liệu có cấu trúc hoặc các đoạn văn bản dài vào một bước, giúp kịch bản gọn gàng hơn.
+
+  ---
+  **Danh sách Keywords chính cần ghi nhớ:**
+  - `Feature`
+  - `Rule`
+  - `Scenario` / `Example`
+  - `Given`, `When`, `Then`
+  - `And`, `But`
+  - `Background`
+  - `Scenario Outline` / `Scenario Template`
+  - `Examples`
+  - `|` (Data Tables)
+  - `"""` (Doc Strings)
+  - `@` (Tags)
+  - `#` (Comments)
+globs:
+  - "**/*.feature"
+alwaysApply: true
+---

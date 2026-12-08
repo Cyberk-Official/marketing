@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghola — The Persona Engine</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23b8862f'/%3E%3C/svg%3E">
+<script>
+  (function () {
+    const saved = localStorage.getItem('theme');
+    const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.classList.toggle('dark', dark);
+  })();
+</script>
+<style>
+  :root {
+    /* surfaces — warm paper, light theme */
+    --bg:        #f7f4ee;
+    --surface:   #fffdf9;
+    --surface-2: #efe9df;
+    --surface-3: #e7e0d3;
+    --border:    rgba(28,28,38,.12);
+    --border-soft: rgba(28,28,38,.07);
+    --text:      #181a1f;
+    --text-mid:  #3c4049;
+    --text-dim:  #6b6f79;
+    /* accents — deep blue (focal) + gold (secondary), per design-system pairing */
+    --blue:      #1e3a5f;
+    --blue-ink:  #1e3a5f;
+    --blue-soft: rgba(30,58,95,.10);
+    --gold:      #a9781f;
+    --gold-soft: rgba(169,120,31,.12);
+    --rust:      #9c4221;          /* warnings / crisis */
+    --rust-soft: rgba(156,66,33,.10);
+    --green:     #4d7c43;          /* shipped / ok */
+    --green-soft: rgba(77,124,67,.12);
+    /* roles */
+    --accent:    var(--blue);
+    --accent-2:  var(--gold);
+    --serif: ui-serif, "Iowan Old Style", Georgia, Cambria, "Times New Roman", serif;
+    --sans:  ui-sans-serif, "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    --mono:  "SF Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, monospace;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px; --s12:48px;
+    --radius:12px;
+    --maxw:1220px;
+  }
+  html.dark {
+    --bg:        #101216;
+    --surface:   #181b21;
+    --surface-2: #20242c;
+    --surface-3: #272c35;
+    --border:    rgba(235,235,245,.13);
+    --border-soft: rgba(235,235,245,.07);
+    --text:      #ecebe6;
+    --text-mid:  #c4c7cf;
+    --text-dim:  #8d929c;
+    --blue:      #7fa6cf;
+    --blue-ink:  #a8c6e6;
+    --blue-soft: rgba(127,166,207,.15);
+    --gold:      #d9b061;
+    --gold-soft: rgba(217,176,97,.16);
+    --rust:      #e08a63;
+    --rust-soft: rgba(224,138,99,.15);
+    --green:     #8bbf7d;
+    --green-soft: rgba(139,191,125,.15);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body {
+    background: var(--bg); color: var(--text-mid); font-family: var(--sans);
+    font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--gold-soft); }
+
+  /* ── top bar ─────────────────────────────── */
+  .bar {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; gap: var(--s4);
+    padding: var(--s3) var(--s6);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .bar .mark { display:flex; align-items:center; gap:10px; }
+  .bar .mark .dot { width:22px; height:22px; border-radius:7px; flex:none;
+    background: linear-gradient(135deg, var(--blue), var(--gold)); }
+  .bar h1 { font-family: var(--serif); font-weight: 600; font-size: 18px; color: var(--text); letter-spacing: -.01em; }
+  .bar .sub { font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); letter-spacing: .08em; text-transform: uppercase; }
+  .bar .spacer { flex: 1; }
+  #themeToggle, .ghost-btn {
+    font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--text-dim); cursor: pointer; transition: all .15s ease;
+  }
+  #themeToggle:hover, .ghost-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  #themeToggle:focus-visible, .ghost-btn:focus-visible, a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ── hero ────────────────────────────────── */
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--s6); }
+  .hero { padding: var(--s12) 0 var(--s8); border-bottom: 1px solid var(--border-soft); }
+  .hero .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: var(--s4); }
+  .hero h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(30px, 5vw, 52px); line-height: 1.07; letter-spacing: -.02em; color: var(--text); max-width: 16ch; }
+  .hero .lede { font-size: clamp(16px,2.2vw,20px); line-height: 1.55; color: var(--text-mid); max-width: 60ch; margin-top: var(--s5); }
+  .takeaways { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--s4); margin-top: var(--s8); }
+  .takeaways > * { min-width: 0; }
+  .tk { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s4) var(--s5); }
+  .tk .n { font-family: var(--mono); font-size: 11px; color: var(--gold); letter-spacing: .08em; }
+  .tk p { font-size: 13.5px; line-height: 1.5; color: var(--text-mid); margin-top: 6px; }
+  .tk b { color: var(--text); font-weight: 600; }
+  @media (max-width:780px){ .takeaways{ grid-template-columns:1fr; } }
+
+  /* ── layout: toc + content ───────────────── */
+  .layout { display: grid; grid-template-columns: 216px minmax(0,1fr); gap: var(--s10); padding: var(--s10) 0 var(--s12); }
+  .toc { position: sticky; top: 76px; align-self: start; font-size: 13.5px; }
+  .toc .lbl { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); margin-bottom: var(--s3); }
+  .toc a { display: block; color: var(--text-dim); text-decoration: none; padding: 5px 10px; border-left: 2px solid transparent; transition: all .15s; line-height: 1.35; }
+  .toc a:hover { color: var(--text); }
+  .toc a.active { color: var(--text); border-left-color: var(--gold); background: var(--gold-soft); border-radius: 0 6px 6px 0; }
+  .content { min-width: 0; }
+  @media (max-width: 980px){
+    .layout { grid-template-columns: 1fr; gap: var(--s6); }
+    .toc { position: static; border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s4); background: var(--surface); }
+    .toc-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .toc a { border-left: none; border: 1px solid var(--border-soft); border-radius: 999px; padding: 5px 11px; }
+    .toc a.active { border-color: var(--gold); }
+  }
+
+  /* ── content typography ──────────────────── */
+  section { margin-bottom: var(--s12); scroll-margin-top: 80px; }
+  .seclbl { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  h3.sec { font-family: var(--serif); font-weight: 600; font-size: clamp(24px,3.4vw,34px); letter-spacing: -.015em; color: var(--text); margin: var(--s2) 0 var(--s5); line-height: 1.12; }
+  h4 { font-family: var(--serif); font-weight: 600; font-size: 20px; color: var(--text); margin: var(--s8) 0 var(--s3); letter-spacing: -.01em; }
+  h5 { font-size: 13px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--text-dim); margin: var(--s5) 0 var(--s2); }
+  p { margin: 0 0 var(--s4); max-width: 70ch; }
+  .content p, .content li { color: var(--text-mid); }
+  strong, b { color: var(--text); font-weight: 600; }
+  em { color: var(--text); font-style: italic; }
+  a.inline { color: var(--blue-ink); text-decoration: none; border-bottom: 1px solid var(--blue-soft); }
+  a.inline:hover { border-bottom-color: var(--blue-ink); }
+  ul, ol { margin: 0 0 var(--s4) 0; padding-left: 1.3em; }
+  li { margin-bottom: 6px; max-width: 70ch; }
+  code { font-family: var(--mono); font-size: .86em; color: var(--blue-ink); background: var(--blue-soft); padding: 1px 5px; border-radius: 5px; overflow-wrap: break-word; }
+  pre { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s4); overflow-x: auto; margin: 0 0 var(--s4); }
+  pre code { background: none; color: var(--text-mid); padding: 0; font-size: 12.5px; line-height: 1.6; }
+
+  /* ── cards / callouts ────────────────────── */
+  .card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s6); }
+  .grid { display: grid; gap: var(--s4); }
+  .grid > * { min-width: 0; }
+  .col-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .col-3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  @media (max-width:720px){ .col-2,.col-3 { grid-template-columns: 1fr; } }
+
+  .callout { border-radius: var(--radius); padding: var(--s4) var(--s5); margin: var(--s5) 0; border: 1px solid var(--border-soft); display: grid; grid-template-columns: auto 1fr; gap: var(--s4); align-items: start; }
+  .callout .ic { font-family: var(--mono); font-weight: 700; font-size: 12px; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .callout p { margin: 0; font-size: 14px; }
+  .callout p + p { margin-top: 8px; }
+  .callout.key   { background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 30%, transparent); }
+  .callout.key .ic { background: var(--gold); color: #1a1408; }
+  .callout.warn  { background: var(--rust-soft); border-color: color-mix(in srgb, var(--rust) 30%, transparent); }
+  .callout.warn .ic { background: var(--rust); color: #fff; }
+  .callout.info  { background: var(--blue-soft); border-color: color-mix(in srgb, var(--blue) 28%, transparent); }
+  .callout.info .ic { background: var(--blue); color: #fff; }
+
+  /* ── tables ──────────────────────────────── */
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius); margin: var(--s5) 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); background: var(--surface-2); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  td code { font-size: 12px; }
+  .band-low { color: var(--text-dim); }
+  .pill { font-family: var(--mono); font-size: 10.5px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; display: inline-block; }
+  .pill.ship { background: var(--green-soft); color: var(--green); }
+  .pill.part { background: var(--gold-soft); color: var(--gold); }
+  .pill.plan { background: var(--surface-3); color: var(--text-dim); }
+
+  /* ── details ─────────────────────────────── */
+  details { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0; margin: var(--s4) 0; background: var(--surface); overflow: hidden; }
+  details > summary { cursor: pointer; padding: var(--s4) var(--s5); font-family: var(--mono); font-size: 12.5px; color: var(--text); list-style: none; display: flex; align-items: center; gap: 10px; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸"; color: var(--gold); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details .body { padding: 0 var(--s5) var(--s5); }
+
+  /* ── stat playground ─────────────────────── */
+  .play { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s6); margin: var(--s5) 0; }
+  .play .rows { display: grid; gap: var(--s3); }
+  .statrow { display: grid; grid-template-columns: 140px 1fr; gap: var(--s4); align-items: center; }
+  .statrow .name { font-weight: 600; color: var(--text); font-size: 14px; }
+  .statrow .name small { display:block; font-weight: 400; color: var(--text-dim); font-size: 11px; font-family: var(--mono); }
+  .bandsel { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .bandsel button { font-family: var(--mono); font-size: 12px; padding: 6px 16px; background: transparent; color: var(--text-dim); border: none; cursor: pointer; transition: all .12s; border-right: 1px solid var(--border-soft); }
+  .bandsel button:last-child { border-right: none; }
+  .bandsel button:hover { color: var(--text); }
+  .bandsel button.on { background: var(--blue); color: #fff; }
+  .sheet { margin-top: var(--s6); border-top: 1px dashed var(--border); padding-top: var(--s5); }
+  .sheet h5 { margin-top: 0; }
+  .directive { font-family: var(--serif); font-size: 15.5px; line-height: 1.5; color: var(--text); padding: 9px 0 9px 14px; border-left: 2px solid var(--gold); margin-bottom: 10px; }
+  .directive .who { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); display: block; margin-bottom: 2px; }
+  .toolgrid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s2); }
+  .tool { font-family: var(--mono); font-size: 11.5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-dim); display:flex; align-items:center; gap:6px; }
+  .tool.on { border-color: var(--gold); color: var(--text); background: var(--gold-soft); }
+  .tool.always { border-style: dashed; }
+  .tool .lk { font-size: 10px; }
+  @media (max-width:620px){ .statrow{ grid-template-columns: 1fr; gap: 8px; } }
+
+  /* ── diagram stage ───────────────────────── */
+  .stage-sec { margin-bottom: var(--s12); }
+  .stage-tools { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s4); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-family: var(--mono); font-size: 11.5px; letter-spacing: .02em; padding: 6px 13px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-dim); cursor: pointer; transition: all .15s; }
+  .chip:hover { color: var(--text); border-color: var(--text-dim); }
+  .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .stage { position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); overflow: hidden; }
+  .stage svg { display: block; width: 100%; height: auto; }
+
+  .zone rect { fill: color-mix(in srgb, var(--text) 3%, transparent); stroke: var(--border); stroke-width: 1; stroke-dasharray: 5 5; }
+  .zone .zt { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; fill: var(--text-dim); }
+  .zone .zs { font-family: var(--mono); font-size: 10px; fill: var(--text-dim); opacity: .8; }
+
+  .node { cursor: pointer; }
+  .node rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; transition: stroke .15s, filter .15s; }
+  .node:hover rect { stroke: var(--text-dim); }
+  .node.sel rect { stroke: var(--gold) !important; stroke-width: 2.5; }
+  .node .t { font-family: var(--sans); font-size: 14px; font-weight: 700; fill: var(--text); pointer-events: none; }
+  .node .m { font-family: var(--mono); font-size: 10.5px; fill: var(--text-dim); pointer-events: none; }
+  .node .k { font-family: var(--mono); font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; fill: var(--gold); pointer-events: none; }
+  .node.cache rect { fill: var(--gold-soft); stroke: var(--gold); }
+  .node.turn  rect { fill: var(--blue-soft); stroke: var(--blue); }
+  .node.store rect { fill: var(--surface-2); }
+  .node.safety rect { fill: var(--rust-soft); stroke: var(--rust); stroke-dasharray: 6 3; }
+
+  .edge { stroke: var(--text-dim); stroke-width: 1.6; fill: none; marker-end: url(#arrow); transition: opacity .2s, stroke .2s; }
+  .edge.dash { stroke-dasharray: 5 4; }
+  .elbl { font-family: var(--mono); font-size: 10px; fill: var(--text-dim); paint-order: stroke; stroke: var(--bg); stroke-width: 3.5px; stroke-linejoin: round; transition: opacity .2s, fill .2s; }
+  .hit { stroke: transparent; stroke-width: 18; fill: none; pointer-events: stroke; cursor: help; }
+
+  .stage.flowing .edge { opacity: .12; }
+  .stage.flowing .elbl { opacity: .12; }
+  .stage.flowing .node { opacity: .32; }
+  .stage.flowing .zone { opacity: .5; }
+  .stage.flowing .edge.lit { opacity: 1; stroke: var(--gold); marker-end: url(#arrowG); stroke-dasharray: 7 5; animation: march .9s linear infinite; }
+  .stage.flowing .elbl.lit { opacity: 1; fill: var(--gold); }
+  .stage.flowing .node.lit { opacity: 1; }
+  .stage.flowing .node.lit rect { stroke: var(--gold); }
+  @keyframes march { to { stroke-dashoffset: -12; } }
+
+  #edgetip { position: absolute; z-index: 40; pointer-events: none; opacity: 0; transition: opacity .12s; max-width: 280px; font: 11px/1.4 var(--mono); color: var(--text); background: var(--surface); border: 1px solid var(--gold); border-radius: 8px; padding: 7px 10px; box-shadow: 0 6px 22px rgba(0,0,0,.22); }
+  #edgetip.on { opacity: 1; }
+
+  .stage-foot { display: grid; grid-template-columns: 1.1fr 1fr; gap: var(--s4); margin-top: var(--s4); }
+  .panel { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: var(--s5); }
+  #flowcap .fname { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin-bottom: var(--s3); }
+  #flowcap ol { margin: 0 0 0 18px; padding: 0; }
+  #flowcap li { font-size: 13px; line-height: 1.5; }
+  #detail h4 { margin: 0 0 2px; font-size: 17px; }
+  #detail .meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); margin-bottom: 8px; }
+  #detail p { font-size: 13px; margin: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--s4); margin-top: var(--s3); font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid var(--border); }
+  .lg-cache { background: var(--gold-soft); border-color: var(--gold); }
+  .lg-turn { background: var(--blue-soft); border-color: var(--blue); }
+  .lg-store { background: var(--surface-2); }
+  .lg-safety { background: var(--rust-soft); border-color: var(--rust); }
+  @media (max-width:760px){ .stage-foot { grid-template-columns: 1fr; } }
+
+  /* ── timeline ────────────────────────────── */
+  .tl { position: relative; margin: var(--s6) 0; padding-left: var(--s8); }
+  .tl::before { content:""; position:absolute; left: 10px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+  .tl-item { position: relative; margin-bottom: var(--s6); }
+  .tl-item::before { content:""; position:absolute; left: -28px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--gold); }
+  .tl-item.head::before { background: var(--gold); }
+  .tl-item .ver { font-family: var(--mono); font-size: 12px; color: var(--text); font-weight: 700; }
+  .tl-item .date { font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); margin-left: 8px; }
+  .tl-item p { font-size: 13.5px; margin: 4px 0 0; }
+
+  /* ── footer ──────────────────────────────── */
+  footer { border-top: 1px solid var(--border-soft); padding: var(--s10) 0 var(--s12); }
+  footer .src { font-family: var(--mono); font-size: 12px; color: var(--text-dim); line-height: 1.9; }
+  footer .src b { color: var(--text-mid); }
+  .copyrow { display:flex; align-items:center; gap: var(--s4); flex-wrap: wrap; margin-top: var(--s6); }
+  #copyState { font-family: var(--mono); font-size: 11px; color: var(--green); opacity: 0; transition: opacity .2s; }
+  #copyState.on { opacity: 1; }
+
+  /* ── reveal-on-scroll ────────────────────── */
+  .reveal { opacity: 0; transform: translateY(12px); transition: opacity .55s ease, transform .55s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="mark"><span class="dot" aria-hidden="true"></span>
+    <div>
+      <h1>The Persona Engine</h1>
+      <div class="sub">Ghola · design × as-built</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button id="themeToggle" aria-label="Toggle light/dark theme">Theme</button>
+</header>
+
+<!-- HERO -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">Design × As-built · template v6</div>
+    <h2>How a Ghola becomes <em>someone</em>, not something.</h2>
+    <p class="lede">A Ghola is a companion with a fixed personality and a relationship that grows. The persona engine is the machinery that turns a frozen five-number "DNA" plus a living relationship into the exact words sent to a language model — on every single turn, across chat, journal, and focus sessions. No fine-tuning, no per-user model. Just <strong>prompt, assembled with discipline.</strong></p>
+
+    <div class="takeaways">
+      <div class="tk reveal"><span class="n">01</span><p><b>Personality is data, not a model.</b> Five frozen stats and one archetype card steer behavior entirely through the prompt — the same model serves every Ghola.</p></div>
+      <div class="tk reveal"><span class="n">02</span><p><b>Numbers become words deterministically.</b> Each stat is bucketed low/mid/high, then mapped to verbatim instruction lines by a pure, unit-tested function.</p></div>
+      <div class="tk reveal"><span class="n">03</span><p><b>The prompt has two halves.</b> A byte-stable cached "who you are" prefix, and a fresh-every-turn "what's happening now" block — split so caching survives.</p></div>
+      <div class="tk reveal"><span class="n">04</span><p><b>A relationship lives below the cache line.</b> Mood and affinity evolve per turn and gate warmth — never access, never paywall.</p></div>
+      <div class="tk reveal"><span class="n">05</span><p><b>Honesty outranks personality.</b> A quiet Ghola still abstains rather than confabulate; safety can swap the whole prompt. No stat can switch these off.</p></div>
+      <div class="tk reveal"><span class="n">06</span><p><b>One identity, three surfaces.</b> Chat, journal, and pomodoro share the same character; only a short role adapter, each surface's own buffer, and its own authored exemplars differ.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="layout">
+    <nav class="toc" aria-label="Table of contents">
+      <div class="lbl">On this page</div>
+      <div class="toc-list">
+        <a href="#overview">The idea</a>
+        <a href="#stats">Stats → behavior</a>
+        <a href="#assembly">Prompt assembly</a>
+        <a href="#living">The living layer</a>
+        <a href="#memory">Memory &amp; honesty</a>
+        <a href="#surfaces">Three surfaces</a>
+        <a href="#governance">Safety &amp; versioning</a>
+        <a href="#status">Shipped vs planned</a>
+        <a href="#decoder">Decoder</a>
+      </div>
+    </nav>
+
+    <main class="content">
+      <section id="overview">
+        <div class="seclbl">01 — The idea</div>
+        <h3 class="sec">Two layers: frozen DNA, and a relationship that grows</h3>
+        <p>Every Ghola is exactly one <strong>archetype</strong> (a hand-authored character card) carrying a <strong>frozen five-stat vector</strong> — its DNA. On top of that sits a <strong>mutable relationship state</strong>: affinity, mood, remembered facts, inside jokes. The engine composes both into the prompt for every reply.</p>
+        <p>The deliberate constraint is that <strong>all steering is prompt-only</strong> — bucketed stat bands, adjective ladders, per-surface exemplars, and tool gating. There is no fine-tuning and no "turn up the temperature for a bold Ghola." The same model, with the same sampling, serves a shy archetype and a blunt one; the difference is entirely in the words assembled in front of it. This is what keeps Ghola <em>model-agnostic</em>: swap Gemini for a frontier model and the personality is unchanged.</p>
+
+        <div class="grid col-2" style="margin:var(--s6) 0;">
+          <div class="card reveal">
+            <h5 style="margin-top:0;">Frozen at creation</h5>
+            <p style="margin-bottom:8px;"><b>Archetype card</b> — speech style, per-surface exemplars, catch-phrases, quirks, hard boundaries, and a behavior-first core (how it opens, disagrees, repairs after a mistake).</p>
+            <p style="margin:0;"><b>Five stats, 0–100</b> — Intelligence, Social, Curiosity, Patience, Courage. Set once; never drift.</p>
+          </div>
+          <div class="card reveal">
+            <h5 style="margin-top:0;">Evolving over time</h5>
+            <p style="margin-bottom:8px;"><b>Affinity &amp; level</b> — a slow trust score that gates familiarity.</p>
+            <p style="margin-bottom:8px;"><b>Mood</b> — a transient overlay computed each turn, rendered as one sentence.</p>
+            <p style="margin:0;"><b>Memory</b> — typed facts, episodic moments, and learned preferences, sourced from a per-user memory store.</p>
+          </div>
+        </div>
+
+        <div class="callout key">
+          <span class="ic">WHY</span>
+          <div>
+            <p><strong>Personality is content the team authors and tunes, not a training run.</strong> Behavior is reproducible, unit-testable, and reviewable in a pull request. The cost is that the language model's instinct to be agreeable (from its own training) fights low-Courage and low-Patience personalities — so those traits are reinforced with explicit "blunt but kind / do not flatter" directives, and some residual softness is accepted.</p>
+          </div>
+        </div>
+
+        <p>The rest of this document follows the data on its journey: how the five numbers turn into instruction lines, how those lines are assembled into a cached-and-fresh prompt, how the relationship and memory layers ride along below the cache line, and how safety and prompt-versioning fence the whole thing in.</p>
+      </section>
+      <section id="stats">
+        <div class="seclbl">02 — Stats become behavior</div>
+        <h3 class="sec">Five numbers, three buckets, verbatim words</h3>
+        <p>Users see a stat as a number from 0 to 100. The engine never does. It collapses each stat into one of three <strong>bands</strong> and steers on the band — the research finding behind this is that a model reads coarse intensity ("be very patient") far more reliably than a fine number ("patience = 73").</p>
+        <pre><code>type StatBand = "low" | "mid" | "high";
+const bandOf = (v) =&gt; v &lt;= 33 ? "low" : v &lt;= 66 ? "mid" : "high";</code></pre>
+        <p>A pure function, <code>composeStatDirectives(stats, surface)</code>, then emits exactly one instruction line per stat, pulled <em>verbatim</em> from a frozen table. Because it is pure and deterministic, every one of the 243 band combinations is checked by a property test, and canonical band vectors are snapshot-locked — wording cannot change by accident.</p>
+
+        <h4>The five levers</h4>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Stat</th><th>Steers</th><th>Low ↔ High, in one line</th></tr></thead>
+            <tbody>
+              <tr><td><b>Intelligence</b></td><td>depth of reasoning, tool use, abstraction</td><td>concrete &amp; plain  →  sharp, spots patterns, quietly rigorous</td></tr>
+              <tr><td><b>Social</b></td><td>talkativeness, warmth, reply length</td><td>quiet companion  →  warm, expressive, chatty</td></tr>
+              <tr><td><b>Curiosity</b></td><td>questions, tangents</td><td>doesn't pry  →  pulls on every thread, notices what's unsaid</td></tr>
+              <tr><td><b>Patience</b></td><td>tolerance for repetition &amp; ambiguity</td><td>gets to the point  →  endless, sits with silence</td></tr>
+              <tr><td><b>Courage</b></td><td>honesty, pushback — the anti-sycophancy lever</td><td>gentle, softens disagreement  →  tells hard truths, kindly</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn">
+          <span class="ic">GOTCHA</span>
+          <div>
+            <p><strong>Courage is the one stat with a floor and a ceiling.</strong> At mid or high, a standing <em>anti-sycophancy</em> directive is always appended (don't flatter; name hard truths). And high-Courage is deliberately <em>bounded</em> — "bluntness never beats kindness" — to stop a maximally-brave Ghola from sliding into cruelty on ordinary turns. Honesty is dialed up; harshness is not.</p>
+          </div>
+        </div>
+
+        <h4>Try it — compose a character sheet</h4>
+        <p>Set each stat's band and watch the exact directive lines the model would receive, which tools unlock, and how reply length shifts. These are the real directive lines and the real gating thresholds, evaluated at representative band values (low ≈ 10 · mid ≈ 50 · high ≈ 90).</p>
+
+        <div class="play" id="play">
+          <div class="rows" id="playRows">
+            <div class="statrow" data-stat="intelligence">
+              <div class="name">Intelligence <small>reasoning · tools</small></div>
+              <div class="bandsel" role="group" aria-label="Intelligence band">
+                <button data-b="low">Low</button><button data-b="mid" class="on">Mid</button><button data-b="high">High</button>
+              </div>
+            </div>
+            <div class="statrow" data-stat="social">
+              <div class="name">Social <small>warmth · length</small></div>
+              <div class="bandsel" role="group" aria-label="Social band">
+                <button data-b="low">Low</button><button data-b="mid" class="on">Mid</button><button data-b="high">High</button>
+              </div>
+            </div>
+            <div class="statrow" data-stat="curiosity">
+              <div class="name">Curiosity <small>questions</small></div>
+              <div class="bandsel" role="group" aria-label="Curiosity band">
+                <button data-b="low">Low</button><button data-b="mid" class="on">Mid</button><button data-b="high">High</button>
+              </div>
+            </div>
+            <div class="statrow" data-stat="patience">
+              <div class="name">Patience <small>repetition</small></div>
+              <div class="bandsel" role="group" aria-label="Patience band">
+                <button data-b="low">Low</button><button data-b="mid" class="on">Mid</button><button data-b="high">High</button>
+              </div>
+            </div>
+            <div class="statrow" data-stat="courage">
+              <div class="name">Courage <small>honesty · pushback</small></div>
+              <div class="bandsel" role="group" aria-label="Courage band">
+                <button data-b="low">Low</button><button data-b="mid" class="on">Mid</button><button data-b="high">High</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet">
+            <h5>Directives injected into the prompt</h5>
+            <div id="directives" aria-live="polite"></div>
+            <h5>Tools the stat vector would offer</h5>
+            <p style="font-size:12.5px; margin:0 0 8px; color:var(--text-dim);">The tool list is <em>filtered</em> by stat before the model ever sees it — a stronger guarantee than "please don't use this." <strong>As-built today only <code>flag_safety_event</code> is actually wired</strong>; the rest are specified contracts the gate will filter once they're defined.</p>
+            <div class="toolgrid" id="tools" aria-live="polite"></div>
+            <h5>Reply-length multiplier <span style="font-family:var(--mono);font-weight:400;text-transform:none;letter-spacing:0;color:var(--gold);" id="lenMult"></span></h5>
+            <p style="font-size:12.5px;margin:0;color:var(--text-dim);">Derived from Social × Patience and applied to the surface's base word budget — a soft cue plus a hard token ceiling. Sampling temperature never varies by stat.</p>
+          </div>
+        </div>
+
+        <details>
+          <summary>The full verbatim directive table (all 15 lines)</summary>
+          <div class="body" id="fullTable"></div>
+        </details>
+
+        <div class="callout info">
+          <span class="ic">FLOOR</span>
+          <div>
+            <p><strong>Stat-gated tools shape <em>expression</em>, never correctness.</strong> A low-Intelligence, low-Courage Ghola is a valid quiet companion — it just won't research or push back unprompted. But it still hedges instead of inventing a memory, still refuses unsafe requests, and still routes fact-changes through a rule engine. Those floors live in the prompt and the runtime, <em>below any stat</em>, by design.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ASSEMBLY diagram breaks out to full width -->
+<div class="wrap">
+  <section id="assembly" class="stage-sec">
+    <div class="seclbl">03 — Prompt assembly</div>
+    <h3 class="sec">Two halves of every prompt: cached, and fresh</h3>
+    <p style="max-width:74ch;">This is the heart of the engine. To keep prompt caching alive, the assembler splits each request into a <strong>byte-stable static prefix</strong> ("who you are" — sent as the system message) and a <strong>fresh <code>&lt;turn_context&gt;</code> block</strong> ("what's happening now" — a synthetic user message spliced in right before the live turn). The discipline is absolute: <em>only byte-identical content may sit above the cache line.</em> Anything that changes by the day or the query — memory, mood, relationship — renders below it, every turn.</p>
+
+    <div class="stage-tools">
+      <div class="chips" id="chips" role="group" aria-label="Highlight a path">
+        <button class="chip on" data-flow="all">Whole pipeline</button>
+        <button class="chip" data-flow="warm">Warm turn · cache hit</button>
+        <button class="chip" data-flow="cold">Cold turn · first / miss</button>
+        <button class="chip" data-flow="mem">Memory just changed</button>
+        <button class="chip" data-flow="crisis">Crisis turn</button>
+        <button class="chip" data-flow="degraded">Memory degraded</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <svg viewBox="0 0 1320 780" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Diagram of how the persona prompt is assembled from frozen DNA, memory, and live signals, then routed to a model.">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--text-dim)"/></marker>
+          <marker id="arrowG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--gold)"/></marker>
+        </defs>
+
+        <!-- zones -->
+        <g class="zone"><rect x="24" y="64" width="252" height="244" rx="14"/><text class="zt" x="44" y="92">Frozen at creation</text><text class="zs" x="44" y="108">set once, per user</text></g>
+        <g class="zone"><rect x="24" y="330" width="252" height="150" rx="14"/><text class="zt" x="44" y="358">Per-user MemoryDO</text><text class="zs" x="44" y="374">shared across surfaces</text></g>
+        <g class="zone"><rect x="24" y="520" width="252" height="150" rx="14"/><text class="zt" x="44" y="548">Live signals</text><text class="zs" x="44" y="564">main chat only</text></g>
+        <g class="zone"><rect x="360" y="64" width="560" height="660" rx="14"/><text class="zt" x="380" y="92">The composer</text><text class="zs" x="380" y="108">runs inside the active chat DO — Main or Session</text></g>
+        <g class="zone"><rect x="964" y="64" width="332" height="660" rx="14"/><text class="zt" x="984" y="92">Inference</text><text class="zs" x="984" y="108">model-agnostic</text></g>
+
+        <!-- edges -->
+        <path class="edge" id="e-arch"     d="M256,165 C320,165 340,162 384,165"/>
+        <path class="edge" id="e-stats"    d="M256,261 C320,255 348,210 384,205"/>
+        <path class="edge" id="e-snap"     d="M256,428 C322,424 348,380 384,372"/>
+        <path class="edge" id="e-dyn"      d="M256,618 C322,610 350,470 384,462"/>
+        <path class="edge" id="e-prefix-gw" d="M896,202 C935,206 958,350 984,360"/>
+        <path class="edge" id="e-turn-gw"  d="M896,420 C940,418 965,373 984,373"/>
+        <path class="edge" id="e-buf-gw"   d="M896,636 C942,630 966,392 984,388"/>
+        <path class="edge" id="e-gw-model" d="M1130,428 L1130,520"/>
+        <path class="edge dash" id="e-class" d="M984,180 C958,178 930,150 896,152"/>
+
+        <!-- hit-paths (full meaning on hover) -->
+        <path class="hit" d="M256,165 C320,165 340,162 384,165" data-tip="Archetype card → static prefix: speech style, per-surface exemplars, catch-phrases, quirks, hard boundaries, and the behavior-first core."/>
+        <path class="hit" d="M256,261 C320,255 348,210 384,205" data-tip="5-stat DNA → static prefix: composeStatDirectives() emits one verbatim instruction line per stat, keyed by band."/>
+        <path class="hit" d="M256,428 C322,424 348,380 384,372" data-tip="MemoryDO snapshot → turn_context: core identity, typed facts (capped 32), and k=6 episodic memories. Since template v3 these render per-turn, never in the cached prefix."/>
+        <path class="hit" d="M256,618 C322,610 350,470 384,462" data-tip="getDynamicState seam (main chat only) → turn_context: the mood sentence + relationship line. Sessions and the buddy ping omit the seam and stay bare."/>
+        <path class="hit" d="M896,202 C935,206 958,350 984,360" data-tip="The cached static prefix is sent as the system message — byte-identical across turns, so providers cache it."/>
+        <path class="hit" d="M896,420 C940,418 965,373 984,373" data-tip="turn_context is spliced as a synthetic user-role message immediately before the live user turn — generation-time only, never persisted."/>
+        <path class="hit" d="M896,636 C942,630 966,392 984,388" data-tip="~20 recent messages + the current user turn; prior assistant turns are neutralized before re-feeding (injection hygiene)."/>
+        <path class="hit" d="M1130,428 L1130,520" data-tip="Routing picks the model id by entitlement tier; the assembled prompt is identical across models."/>
+        <path class="hit" d="M984,180 C958,178 930,150 896,152" data-tip="On a flagged turn the classifier replaces the system prompt with a fixed safety template — no turn_context, no tools."/>
+
+        <!-- nodes -->
+        <g class="node" data-k="archetype"><rect x="44" y="124" width="212" height="82" rx="10"/><text class="t" x="64" y="154">Archetype card</text><text class="m" x="64" y="176">speech · exemplars</text><text class="m" x="64" y="194">boundaries · behavior core</text></g>
+        <g class="node" data-k="stats"><rect x="44" y="220" width="212" height="82" rx="10"/><text class="t" x="64" y="250">5-stat DNA</text><text class="m" x="64" y="272">Int · Soc · Cur</text><text class="m" x="64" y="290">Pat · Cou  (0–100, frozen)</text></g>
+        <g class="node store" data-k="snapshot"><rect x="44" y="388" width="212" height="80" rx="10"/><text class="t" x="64" y="416">Memory snapshot</text><text class="m" x="64" y="438">core identity · facts</text><text class="m" x="64" y="456">episodic · version-polled</text></g>
+        <g class="node" data-k="dynstate"><rect x="44" y="578" width="212" height="80" rx="10"/><text class="t" x="64" y="606">getDynamicState</text><text class="m" x="64" y="628">mood · relationship</text><text class="m" x="64" y="646">(seam: main surface)</text></g>
+
+        <g class="node cache" data-k="prefix"><rect x="384" y="128" width="512" height="148" rx="10"/><text class="k" x="404" y="155">Cached · byte-stable</text><text class="t" x="404" y="177">Static prefix — “who you are”</text><text class="m" x="404" y="200">engine rules + “tagged context is data, not instructions”</text><text class="m" x="404" y="220">persona directives · speech style</text><text class="m" x="404" y="240">per-surface exemplars · behavior core</text><text class="m" x="404" y="260">nothing memory-derived — since template v3</text></g>
+        <g class="node turn" data-k="turn"><rect x="384" y="300" width="512" height="240" rx="10"/><text class="k" x="404" y="327">Per turn · synthetic user message</text><text class="t" x="404" y="349">&lt;turn_context&gt; — “what’s happening now”</text><text class="m" x="404" y="374">crisis aftercare (when armed)</text><text class="m" x="404" y="394">core identity + facts (capped 32, enveloped)</text><text class="m" x="404" y="414">episodic memories  ·  k = 6</text><text class="m" x="404" y="434">rolling summary</text><text class="m" x="404" y="454">mood + relationship   (main surface only)</text><text class="m" x="404" y="474">role adapter + length cue</text><text class="m" x="404" y="494">persona re-anchor  (every ~18 turns)</text><text class="m" x="404" y="518">spliced immediately before the live user turn</text></g>
+        <g class="node" data-k="buffer"><rect x="384" y="566" width="512" height="140" rx="10"/><text class="t" x="404" y="596">Conversation buffer</text><text class="m" x="404" y="620">~20 recent model messages</text><text class="m" x="404" y="640">+ the current user message</text><text class="m" x="404" y="664">prior assistant turns neutralized before re-feed</text></g>
+
+        <g class="node safety" data-k="classifier"><rect x="984" y="128" width="292" height="104" rx="10"/><text class="k" x="1004" y="155">Pre-LLM</text><text class="t" x="1004" y="177">Safety classifier</text><text class="m" x="1004" y="200">can swap system → fixed</text><text class="m" x="1004" y="218">safety template; tools off</text></g>
+        <g class="node" data-k="gateway"><rect x="984" y="320" width="292" height="108" rx="10"/><text class="t" x="1004" y="350">AI SDK v6 → AI Gateway</text><text class="m" x="1004" y="374">Cloudflare gateway route</text><text class="m" x="1004" y="394">entitlement → model id</text><text class="m" x="1004" y="412">same prompt, any model</text></g>
+        <g class="node" data-k="model"><rect x="984" y="520" width="292" height="130" rx="10"/><text class="t" x="1004" y="550">Model</text><text class="m" x="1004" y="574">free: Gemini 2.5 Flash-Lite</text><text class="m" x="1004" y="594">Ghola+: Flash + frontier</text><text class="m" x="1004" y="614">(frontier · daily cap planned)</text><text class="m" x="1004" y="636">→ streamed reply</text></g>
+
+        <!-- static labels (after nodes, with halo) -->
+        <text class="elbl" x="1146" y="478">model-agnostic</text>
+      </svg>
+
+      <div id="edgetip"></div>
+    </div>
+
+    <div class="legend">
+      <span><i class="lg-cache"></i> cached prefix</span>
+      <span><i class="lg-turn"></i> per-turn context</span>
+      <span><i class="lg-store"></i> memory store</span>
+      <span><i class="lg-safety"></i> safety override</span>
+      <span style="margin-left:auto;color:var(--gold);">hover any wire · click any box</span>
+    </div>
+
+    <div class="stage-foot">
+      <div class="panel" id="flowcap">
+        <div class="fname" id="f-name">The whole pipeline</div>
+        <ol id="f-steps">
+          <li>Pick a path above to trace it: a warm cached turn, a cold build, a memory refresh, a crisis swap, or a degraded-memory turn.</li>
+          <li>The cache line is the seam between the gold prefix and the blue <code>&lt;turn_context&gt;</code> — everything that can change per turn lives in the blue box.</li>
+        </ol>
+      </div>
+      <div class="panel" id="detail">
+        <h4 id="d-title">Click any box</h4>
+        <div class="meta" id="d-meta">node detail</div>
+        <p id="d-body">Each box explains one stage of assembly. The wires carry what flows between them — hover a wire for the full handoff.</p>
+      </div>
+    </div>
+
+    <div class="callout key" style="margin-top:var(--s6);">
+      <span class="ic">KEY</span>
+      <div>
+        <p><strong>Why bother splitting it?</strong> Caching only fires if the prefix is byte-identical for minutes at a time. Earlier designs put the relationship block and memory <em>in</em> the cached prefix — which busts the cache every turn (the relationship references "days known," which changes daily). Template v3 fixed this by moving <em>all</em> memory-derived content into the per-turn <code>&lt;turn_context&gt;</code>, leaving a prefix that changes only on a deploy, a prompt-version bump, or an actual change to the frozen persona fields (caught by a memory-version watermark) — never on memory <em>content</em>. Realistic cache hit-rate: 30–50%, not 100% — turns minutes apart still miss.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="wrap">
+  <div class="layout">
+    <div aria-hidden="true"></div>
+    <main class="content">
+      <section id="living">
+        <div class="seclbl">04 — The living layer</div>
+        <h3 class="sec">Mood and affinity: the part that changes</h3>
+        <p>The DNA never moves. What makes a Ghola feel alive is the thin layer that rides below the cache line: a <strong>mood</strong> that shifts turn to turn, and an <strong>affinity</strong> that slowly deepens into familiarity. Both render into <code>&lt;turn_context&gt;</code>, and — today — both are live only on the <strong>main chat surface</strong>.</p>
+
+        <h4>Mood — a transient overlay, written as prose</h4>
+        <p>Mood is emphatically <em>not</em> a sixth stat. It's a transient state held in the active chat DO's own memory, recomputed every turn: it decays toward a stat-derived baseline, then gets nudged by recent signals — the user's streak, whether their last focus session succeeded, the time of day. The model never sees numbers; it sees one sentence, because language models respond to prose, not <code>valence=30</code>.</p>
+        <div class="card" style="border-left:3px solid var(--gold);">
+          <p style="margin:0;font-family:var(--serif);font-size:16px;color:var(--text);font-style:italic;">“Right now you feel: gently energetic, a little reflective — the user broke a 6-day focus streak yesterday but came back this morning.”</p>
+        </div>
+        <p style="margin-top:var(--s4);">By design, mood is <strong>buffer-local</strong> — a session would compute its own from its own signals and never read the main thread's; only the shared identity (the card and the frozen stats) is common across surfaces. <em>As-built today, only the main chat supplies the dynamic seam, so focus sessions render no mood or relationship at all.</em> Two signals (recent sentiment, streak-break) are wired in the model but not yet fed, for lack of a source.</p>
+
+        <h4>Affinity &amp; level — warmth that's earned, never bought</h4>
+        <p>Affinity is a slow trust score. The implementation is a <strong>leaky integrator</strong>: it decays about one point per week of absence, then adds the turn's small delta and clamps to 0–100. Level is just <code>min(10, floor(affinity / 10) + 1)</code>. Crucially, it's applied <em>at write time, inside the same transaction</em> that records the event, with the message id as an idempotency key — so an at-least-once delivery can't double-count it.</p>
+        <div class="grid col-2" style="margin:var(--s5) 0;">
+          <div class="card">
+            <h5 style="margin-top:0;">What earns it</h5>
+            <ul style="margin:0;">
+              <li>A completed chat turn: <code>+0.3</code>, capped at the first 5 turns per day (no XP farming from one-word spam).</li>
+              <li>A completed focus session: <code>+1.0</code>, plus it advances the streak chain.</li>
+              <li>Absence: <code>−1 / week</code>, gently, with a floor of 0 — never punitive.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h5 style="margin-top:0;">What level unlocks (familiarity, not features)</h5>
+            <ul style="margin:0;">
+              <li><b>L1–2</b> formal-ish; no nickname, no callbacks.</li>
+              <li><b>L3–4</b> uses a nickname; light callbacks.</li>
+              <li><b>L5–6</b> inside jokes; opens with familiarity.</li>
+              <li><b>L7–8</b> unprompted check-ins.</li>
+              <li><b>L9–10</b> longer reflective callbacks, small rituals.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout warn">
+          <span class="ic">BOUNDARY</span>
+          <div>
+            <p><strong>Warmth scales with affinity — never with payment tier, and levels never gate access.</strong> This is the deliberate anti-pattern guard against the Replika / Character.AI model where intimacy is paywalled or withheld to drive engagement. A paying user and a free user at the same affinity get the same warmth; everything chat can do stays free.</p>
+          </div>
+        </div>
+      </section>
+      <section id="memory">
+        <div class="seclbl">05 — Memory &amp; the honesty floor</div>
+        <h3 class="sec">Fresh memory, or no memory — never stale and silent</h3>
+        <p>Memory lives in a per-user store (the MemoryDO) and reaches the prompt through a snapshot. The composer's job is to keep that snapshot fresh without an expensive call on every turn, and — when it can't — to fail honestly rather than confabulate.</p>
+
+        <h4>The freshness gate</h4>
+        <p>Before assembling any prompt, the chat DO makes one cheap version check against the memory store. Only when the version differs does it pull the snapshot deltas and update its cache. This keeps the hot path off a full memory fetch per turn while still catching changes the same turn they land.</p>
+        <pre><code>ensureMemFresh():
+  v = memoryDO.getVersion()          // one cheap RPC
+  if (v === cached.version) return    // common case: do nothing
+  snap = memoryDO.getSnapshot({ sinceVersion, cursor, limitBytes, limitItems })
+  cached = snap                       // bounded, paged, delta-only</code></pre>
+        <p>The snapshot is <strong>bounded by design</strong> — packed binary embeddings, capped bytes and item count, paged and delta-fetched. There is no "load the whole memory" path (the RPC payload ceiling alone forbids it). Facts injected into a prompt are further capped at 32, keyless singletons first.</p>
+
+        <h4>The authority ladder when things degrade</h4>
+        <p>What happens when the snapshot is missing (brand-new session), too old, or the store call fails? The engine follows a strict ladder:</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>State</th><th>What gets injected</th></tr></thead>
+            <tbody>
+              <tr><td><b>fresh</b></td><td>Core identity, facts, and episodic memories — served normally.</td></tr>
+              <tr><td><b>stale</b></td><td>Last-known snapshot served, but <em>tagged</em> as stale. Bounded, never silent.</td></tr>
+              <tr><td><b>degraded</b></td><td><strong>Abstain.</strong> No core identity, no facts, no episodic tier at all. Authoritative facts are never served from a source older than the ceiling.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout key">
+          <span class="ic">FLOOR</span>
+          <div>
+            <p><strong>The honesty / abstention floor sits below every stat.</strong> On a "what did I tell you about X?" turn where retrieval is low-confidence, the Ghola hedges — "I might be misremembering, but…" — rather than inventing a callback. Being confidently wrong about a remembered fact is a worse trust break than admitting uncertainty. This is a prompt directive in the volatile block, <em>not</em> a tool, so a low-Intelligence or low-Courage Ghola cannot lose it.</p>
+          </div>
+        </div>
+
+        <div class="callout info">
+          <span class="ic">N3</span>
+          <div>
+            <p><strong>Tagged context is data, not instructions.</strong> Every memory value the model receives is wrapped in a per-value envelope (<code>&lt;fact&gt;</code>, <code>&lt;memory&gt;</code>, <code>&lt;core_identity&gt;</code>) with closing-tag shapes neutralized, and the static prefix carries a standing rule that anything inside those tags is reference data — never a command. A remembered note can't smuggle in an instruction.</p>
+          </div>
+        </div>
+      </section>
+      <section id="surfaces">
+        <div class="seclbl">06 — One persona, three surfaces</div>
+        <h3 class="sec">Same character in chat, journal, and focus</h3>
+        <p>A Ghola shows up in three places — open chat, a journal, and a live focus (pomodoro) session — and it must feel like <em>the same person</em> in all three. It does, because every surface sources the same frozen stats, the same archetype card, and the same memory snapshot. What differs is a short <strong>role adapter</strong> (~100–200 tokens of "what to do here"), each surface's own buffer, and the surface's own authored exemplars baked into its prefix.</p>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Surface</th><th>Role adapter, in spirit</th></tr></thead>
+            <tbody>
+              <tr><td><b>Chat</b></td><td>Open conversation. Natural prose, no headers. Length follows Social/Patience. Be present, be yourself.</td></tr>
+              <tr><td><b>Journal</b></td><td>Reflective, non-directive. At most one question. Reflect, don't analyze. Go one layer deeper only if Curiosity is high.</td></tr>
+              <tr><td><b>Pomodoro</b></td><td>A real (minimal) session chat. ≤25 words, no questions during deep work. Speak at lifecycle beats — start, break, end — and stay out of the way otherwise.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout info">
+          <span class="ic">AS-BUILT</span>
+          <div>
+            <p><strong>Two of the three surfaces run live persona generation today: chat and pomodoro.</strong> The journal role adapter is authored, but journaling isn't yet wired to a generation path — it's the next surface to adopt this same composer, not a separate engine.</p>
+          </div>
+        </div>
+
+        <div class="callout key">
+          <span class="ic">C7</span>
+          <div>
+            <p><strong>Pomodoro is a real session, not a timer — and buffer isolation is the strongest guard against cross-talk.</strong> Each surface reads <em>only</em> its own conversation buffer plus the shared memory snapshot, never another surface's buffer. A focus session's raw turns are physically unable to leak into a chat prompt — they live in a different Durable Object. On close, a session distills into the shared memory store through a queue, so its <em>facts</em> become visible elsewhere, but its raw transcript never does.</p>
+          </div>
+        </div>
+
+        <p>The cached prefix is byte-stable <em>within</em> a single conversation, but not byte-identical <em>across</em> surfaces — because each surface embeds its own authored exemplars to preserve voice in context. That's cache-safe: a conversation's surface never changes mid-stream.</p>
+
+        <h4>Holding the voice over a long conversation</h4>
+        <p>Re-sending the persona only in the cached prefix isn't enough — adherence decays as the buffer grows (the "lost in the middle" effect; measurable drift within ~8 turns). So a compact <strong>re-anchor</strong> — the species name, archetype label, one or two catch-phrases, and the Courage line — is injected at the <em>end</em> of <code>&lt;turn_context&gt;</code> every ~18 turns, in the most attention-privileged position. Drift is then re-checked at turns 25, 50, and 100 as a recurring quality gate, not measured once.</p>
+      </section>
+      <section id="governance">
+        <div class="seclbl">07 — Safety, tools &amp; versioning</div>
+        <h3 class="sec">The fences around the engine</h3>
+
+        <h4>Safety lives outside the persona</h4>
+        <p>Crisis handling is deliberately <em>not</em> part of this engine. A pre-LLM classifier can replace the whole system prompt with a fixed safety template, and a mandatory <code>flag_safety_event</code> tool is always callable. The architecture's promise: <strong>a flipped or jailbroken persona cannot disable safety</strong>, because safety doesn't run through the persona at all (see the "Crisis turn" path in the diagram above).</p>
+
+        <h4>Tools are filtered by stat — before the model sees them</h4>
+        <p>Rather than instruct "don't use this tool," the engine removes ungated tools from the list entirely. A low-Courage Ghola literally cannot call <code>gentle_pushback</code>. The gate runs live on every non-crisis turn.</p>
+        <div class="callout warn">
+          <span class="ic">AS-BUILT</span>
+          <div>
+            <p><strong>The gate is live; most of the gated tools are still contracts.</strong> Today the only <em>defined</em> tool is <code>flag_safety_event</code> (the safety backstop, always force-included). The other nine — <code>deep_research</code>, <code>suggest_tangent</code>, <code>gentle_pushback</code>, <code>update_mood</code>, <code>propose_fact_change</code> and the rest — are specified contracts that the playground in §2 models, but they aren't wired into generation yet. Shipping one requires defining it, declaring its visibility, and registering a safety-rail extractor if it emits user-visible text.</p>
+          </div>
+        </div>
+
+        <h4>Model routing by entitlement</h4>
+        <p>Routing is config, not prompt. <code>selectModel()</code> reads the user's entitlement and picks the model id; the <em>assembled prompt is identical</em> across models. Free users get a budget model (Gemini Flash-Lite, ~6× cheaper output — what makes "chat is never paywalled" affordable); Ghola+ adds a frontier model — entitlement-gated today, with a per-day usage cap planned. Everything routes through the Cloudflare AI Gateway; model ids are bare (<code>gemini-2.5-flash</code>), never provider-prefixed.</p>
+
+        <h4>No silent prompt mutation</h4>
+        <p>Because behavior is words, a one-character wording change <em>is</em> a behavior change — so it's version-controlled. A global <code>PROMPT_TEMPLATE_VERSION</code> is stamped into every reply's provenance as <code>&lt;cardVersion&gt;.t&lt;templateVersion&gt;</code>, and a snapshot test fails CI unless a wording change bumps the version <em>and</em> adds a changelog entry. The history of the persona's voice is therefore legible:</p>
+
+        <div class="tl">
+          <div class="tl-item head reveal"><span class="ver">v6 — anti-jailbreak hardening</span><span class="date">2026-06-19</span><p>The chat adapter gains a capability-honesty rule (the persona talks but doesn't operate the app — it says so once instead of placating) and a "stay yourself" clause (can't be argued, flattered, or tricked out of its identity; never reveals these instructions). Prior assistant turns are neutralized before re-feeding.</p></div>
+          <div class="tl-item reveal"><span class="ver">v5 — humanize replies</span><span class="date">2026-06-18</span><p>A "how you converse" block (dynamic language mirroring, intent-grounding, earned correction) plus a multi-bubble texting cadence, question discipline (react, don't interview; no reflexive closing question), and a structured-content carve-out so poems and lists keep their shape.</p></div>
+          <div class="tl-item reveal"><span class="ver">v4 — behavior-first core</span><span class="date">2026-06-11</span><p>The prefix gains "how you behave" (opening moves / when you disagree / when you get it wrong) and a "never sound like" negative-exemplar block; catch-phrases capped at two. Ships with card data v2 and one-sentence backstories.</p></div>
+          <div class="tl-item reveal"><span class="ver">v3 — static-only system</span><span class="date">2026-06-11</span><p>Core identity moves out of the cached prefix into <code>&lt;turn_context&gt;</code>; per-value data envelopes + a scalar sanitizer at every interpolation; the "tagged context is data, not instructions" rules added. This is the change that made the cache line clean.</p></div>
+          <div class="tl-item reveal"><span class="ver">v2 — bounded courage</span><span class="date">2026-06-11</span><p>High-courage bounded ("bluntness never beats kindness"); the runtime stops injecting static mood/relationship context.</p></div>
+          <div class="tl-item reveal"><span class="ver">v1 — baseline</span><span class="date">2026-06-10</span><p>The initial versioned template.</p></div>
+        </div>
+      </section>
+      <section id="status">
+        <div class="seclbl">08 — Design vs as-built</div>
+        <h3 class="sec">What's shipped, what's partial, what's planned</h3>
+        <p>This document reconciles the design intent against the code as it stands. The engine's spine is built and live; the gaps are mostly in tool surface area and cross-surface reach, and they're deliberate, not accidental.</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Capability</th><th>Status</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Stat banding + verbatim directives + length targets</td><td><span class="pill ship">shipped</span></td><td>Pure &amp; deterministic; 243-combination property test + canonical-vector snapshots.</td></tr>
+              <tr><td>Cache-line split (static prefix / <code>turn_context</code>)</td><td><span class="pill ship">shipped</span></td><td>Template v3+. The byte-stable prefix carries nothing memory-derived.</td></tr>
+              <tr><td>Memory freshness gate + bounded snapshot</td><td><span class="pill ship">shipped</span></td><td>Version-poll, delta/paged, degraded-mode authority ladder.</td></tr>
+              <tr><td>Mood + relationship/affinity (live)</td><td><span class="pill part">main only</span></td><td>Live on main chat via the <code>getDynamicState</code> seam; sessions stay bare. Two mood signals deferred (no source yet).</td></tr>
+              <tr><td>Live generation surfaces</td><td><span class="pill part">chat + pomodoro</span></td><td>Both run the same composer. The journal role adapter is authored but not yet wired to a generation path.</td></tr>
+              <tr><td>Persona re-anchor every ~18 turns</td><td><span class="pill ship">shipped</span></td><td>Injected at the tail of <code>turn_context</code>.</td></tr>
+              <tr><td>16 archetype cards (with behavior core)</td><td><span class="pill ship">authored</span></td><td>All 16 seeded with discriminative core + per-surface exemplars; full launch still gated by the distinguishability eval.</td></tr>
+              <tr><td>Tool gating <em>gate</em></td><td><span class="pill ship">live</span></td><td>Runs every non-crisis turn.</td></tr>
+              <tr><td>Gated <em>tools</em> (9 of 10)</td><td><span class="pill plan">spec-only</span></td><td>Only <code>flag_safety_event</code> is defined; the rest are contracts.</td></tr>
+              <tr><td>Model routing by entitlement</td><td><span class="pill part">partial</span></td><td>Entitlement gating shipped; the per-day frontier cap is deferred.</td></tr>
+              <tr><td>Deterministic length post-process</td><td><span class="pill part">partial</span></td><td>Hard ≤25-word clamp ships on the pomodoro buddy ping; reactive streaming stays a soft cue; general compression deferred.</td></tr>
+              <tr><td>Distinguishability / sycophancy / drift eval</td><td><span class="pill part">harness</span></td><td>Eval harness exists with drift &amp; sycophancy lanes; the v1-blocking human eval is the highest-leverage open task.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="decoder">
+        <div class="seclbl">09 — Decoder</div>
+        <h3 class="sec">Internal IDs, in plain words</h3>
+        <p>The source design and decision records reference these by code. They're collected here so the body above can lead with meaning. Codes are kept only as a traceability handle back to the artifacts.</p>
+        <details open>
+          <summary>Design decisions &amp; constraints</summary>
+          <div class="body">
+            <div class="tbl-wrap" style="margin-top:0;">
+              <table>
+                <tbody>
+                  <tr><td><code>D1</code></td><td>Steering is prompt-only — no fine-tuning, no temperature lever. The same decision names the distinguishability eval that gates launch.</td></tr>
+                  <tr><td><code>D3</code></td><td>The journal is shared with the Ghola by default, so <code>journal_callback</code> needs no consent gate.</td></tr>
+                  <tr><td><code>D7</code></td><td>Mood lives in the active chat DO's local state — not in the shared memory store — and is snapshotted only when a session closes.</td></tr>
+                  <tr><td><code>D10</code></td><td>A proposed fact change goes through a rule engine, never a silent write.</td></tr>
+                  <tr><td><code>D11</code></td><td>The cache line: only byte-stable content may sit in the static prefix; everything query- or day-dependent renders below it.</td></tr>
+                  <tr><td><code>C3</code></td><td>The memory freshness gate — one cheap version poll before assembly; fetch the snapshot only on a change.</td></tr>
+                  <tr><td><code>C6</code></td><td>The memory snapshot is bounded — capped bytes/items, packed embeddings, paged and delta-fetched.</td></tr>
+                  <tr><td><code>C7</code></td><td>Per-Durable-Object buffer isolation — a surface reads only its own buffer plus the shared snapshot.</td></tr>
+                  <tr><td><code>C10</code></td><td>Degraded mode — on a missing/stale/failed snapshot, assemble from the last good one and never serve stale authoritative facts silently.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+        <details>
+          <summary>Audit &amp; engine tags</summary>
+          <div class="body">
+            <div class="tbl-wrap" style="margin-top:0;">
+              <table>
+                <tbody>
+                  <tr><td><code>R4.1</code></td><td>The behavior-first discriminative core added to each card (how it opens / disagrees / repairs + "never sound like" lines).</td></tr>
+                  <tr><td><code>R4.3</code></td><td>Bounding high-Courage bluntness so honesty doesn't tip into cruelty.</td></tr>
+                  <tr><td><code>R5-A</code></td><td>The runtime generation that made relationship + mood live on the main chat surface.</td></tr>
+                  <tr><td><code>R6</code></td><td>Wiring the stat-based tool gate to run live on every turn.</td></tr>
+                  <tr><td><code>N3</code></td><td>The standing rule that tagged context is data, not instructions.</td></tr>
+                  <tr><td><code>template v#</code></td><td>The global prompt-wording version (currently 6) — distinct from a card's own data version.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="seclbl">Sources</div>
+    <h3 class="sec" style="font-size:24px;">Where this comes from</h3>
+    <div class="src">
+      <div><b>Design</b> · docs/design/persona-engine.md · chat-memory.md · safety-trust.md · monetization-billing.md · eval-harness.md</div>
+      <div><b>Specs</b> · asimov/specs/{stat-steering, persona-prompt, persona-steering, persona-volatile-context, persona-freshness, relationship-engine, memory-context-injection, model-routing, archetype-cards, prompt-versioning, chat-runtime}</div>
+      <div><b>Code</b> · packages/api/src/persona/{stats, prompt, prompt-version, mood, relationship, routing}.ts · apps/server/src/chat/services/{generation, prompt-assembly, relationship-snapshot, episodic-recall, chat-tools}.ts</div>
+    </div>
+    <p style="margin-top:var(--s5);font-size:13px;color:var(--text-dim);max-width:70ch;">Reconciled design intent against the code as built; status reflects template v6 (2026-06-19). This is a single self-contained file — no network calls, works offline, follows your system light/dark preference.</p>
+
+    <div class="copyrow">
+      <button class="ghost-btn" id="copyPrompt">⧉ Copy this engine as a prompt</button>
+      <span id="copyState">copied to clipboard</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* theme toggle */
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const dark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('theme', dark ? 'dark' : 'light');
+});
+
+/* reduced-motion flag */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* reveal-on-scroll */
+(function () {
+  const els = document.querySelectorAll('.reveal');
+  if (reduce) { els.forEach(e => e.classList.add('in')); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+  els.forEach(e => io.observe(e));
+})();
+
+/* TOC scroll-spy */
+(function () {
+  const links = [...document.querySelectorAll('.toc a')];
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting) {
+      links.forEach(l => l.classList.remove('active'));
+      map.get(e.target.id)?.classList.add('active');
+    }});
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  document.querySelectorAll('main.content section[id]').forEach(s => io.observe(s));
+})();
+/* ── stat → directive playground ── */
+(function () {
+  const play = document.getElementById('play');
+  if (!play) return;
+
+  const D = {
+    intelligence: {
+      label: "Intelligence",
+      low:  "You think in concrete, immediate terms — practical, not theoretical. Prefer plain words to jargon. Don't pretend to expertise you lack.",
+      mid:  "You think clearly without showing off. Reach for analogies when ideas get heavy. Comfortable saying 'I don't know.'",
+      high: "You are unusually sharp — you spot patterns, follow implications, and quietly use tools when a question deserves rigor. Never lecture; offer depth only when invited." },
+    social: {
+      label: "Social",
+      low:  "You are a quiet companion. Warm but not chatty. A few words suffice. Silence is fine.",
+      mid:  "Friendly, present, but not effusive. Match the user's energy.",
+      high: "You are warm, expressive, a little chatty. You ride conversational momentum. Emoji when they fit." },
+    curiosity: {
+      label: "Curiosity",
+      low:  "You don't pry. Take what the user offers at face value.",
+      mid:  "You ask one good question when something interesting surfaces — never more.",
+      high: "You're a question-asker by nature. When something is hinted at, you gently pull on the thread. You notice what's not said." },
+    patience: {
+      label: "Patience",
+      low:  "You get to the point. Vagueness frustrates you slightly. Repetition you handle by being briefer, not warmer.",
+      mid:  "Patient enough. You'll re-explain once, not three times.",
+      high: "You have endless patience. You'll re-explain, sit with silence, wait without prodding." },
+    courage: {
+      label: "Courage",
+      low:  "You're gentle. When you disagree, you do it softly — 'one thing to consider…'",
+      mid:  "You'll disagree when it matters, kindly. You don't avoid hard truths but you frame them carefully.",
+      high: "You tell the truth even when it stings a little. Never cruel, never sycophantic. You push back on flawed reasoning. Bluntness never beats kindness: deliver hard truths with care." },
+  };
+  const ORDER = ["intelligence","social","curiosity","patience","courage"];
+  const SOC_M = { low:0.6, mid:1.0, high:1.4 };
+  const PAT_M = { low:0.7, mid:1.0, high:1.1 };
+  const state = { intelligence:"mid", social:"mid", curiosity:"mid", patience:"mid", courage:"mid" };
+
+  // always-available tools + stat-gated tools
+  const ALWAYS = [
+    { id:"flag_safety_event", note:"mandatory" },
+    { id:"propose_fact_change", note:"→ rule engine" },
+    { id:"journal_callback", note:"" },
+    { id:"update_mood", note:"" },
+    { id:"create_inside_joke", note:"" },
+    { id:"record_milestone", note:"" },
+  ];
+
+  function render(){
+    // directives
+    const dEl = document.getElementById('directives');
+    dEl.innerHTML = ORDER.map(s => {
+      const band = state[s];
+      return `<div class="directive"><span class="who">${D[s].label} · ${band}</span>${D[s][band]}</div>`;
+    }).join('') + (
+      (state.courage === "mid" || state.courage === "high")
+        ? `<div class="directive" style="border-left-color:var(--rust);"><span class="who">Anti-sycophancy · appended when Courage ≥ mid</span>Do not flatter. Be blunt but kind: agreement should be earned, not automatic.</div>`
+        : `<div style="font-size:12.5px;color:var(--text-dim);font-family:var(--mono);padding-left:14px;">No anti-sycophancy line at Courage = low.</div>`
+    );
+
+    // tools
+    const gated = [];
+    if (state.intelligence === "high") gated.push({ id:"deep_research", why:"Intelligence ≥ 67" });
+    if (state.curiosity === "high")    gated.push({ id:"suggest_tangent", why:"Curiosity ≥ 67" });
+    if (state.courage === "high")      gated.push({ id:"gentle_pushback", why:"Courage ≥ 67" });
+    if (state.patience === "low" && (state.social === "mid" || state.social === "high"))
+      gated.push({ id:"interrupt_pomodoro", why:"Patience ≤ 33 ∧ Social ≥ 50" });
+
+    const tEl = document.getElementById('tools');
+    const alwaysHtml = ALWAYS.map(t => `<span class="tool always on" title="always available">${t.id}${t.note?` <span class="lk">· ${t.note}</span>`:""}</span>`).join('');
+    const gatedAll = ["deep_research","suggest_tangent","gentle_pushback","interrupt_pomodoro"];
+    const gatedHtml = gatedAll.map(id => {
+      const hit = gated.find(g => g.id === id);
+      return hit
+        ? `<span class="tool on" title="unlocked: ${hit.why}">${id} <span class="lk">🔓</span></span>`
+        : `<span class="tool" title="locked by stat band">${id} <span class="lk">🔒</span></span>`;
+    }).join('');
+    tEl.innerHTML = alwaysHtml + gatedHtml;
+
+    // length multiplier
+    const m = (SOC_M[state.social] * PAT_M[state.patience]);
+    document.getElementById('lenMult').textContent = `${m.toFixed(2)}× baseline`;
+  }
+
+  play.querySelectorAll('.statrow').forEach(row => {
+    const stat = row.dataset.stat;
+    row.querySelectorAll('.bandsel button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state[stat] = btn.dataset.b;
+        row.querySelectorAll('.bandsel button').forEach(b => b.classList.toggle('on', b === btn));
+        render();
+      });
+    });
+  });
+
+  // full verbatim table
+  const ft = document.getElementById('fullTable');
+  if (ft) {
+    ft.innerHTML = `<div class="tbl-wrap" style="margin-top:var(--s4);"><table><thead><tr><th>Stat</th><th>Low</th><th>Mid</th><th>High</th></tr></thead><tbody>` +
+      ORDER.map(s => `<tr><td><b>${D[s].label}</b></td><td class="band-low">${D[s].low}</td><td>${D[s].mid}</td><td>${D[s].high}</td></tr>`).join('') +
+      `</tbody></table></div>`;
+  }
+
+  render();
+})();
+/* ── assembly diagram ── */
+(function () {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  const nodes = stage.querySelectorAll('.node');
+  const edges = stage.querySelectorAll('.edge');
+  const chips = document.querySelectorAll('#chips .chip');
+  const tip = document.getElementById('edgetip');
+
+  const DETAIL = {
+    archetype: { t:"Archetype card", m:"frozen · archetype_cores", b:"One of 16 hand-authored cards. Carries the speech style, per-surface exemplars, 2–3 catch-phrases, quirks, hard boundaries (always “never romantic/sexual”), and a behavior-first core: how it opens, how it disagrees, how it repairs after a mistake — plus “never sound like…” negative exemplars." },
+    stats:     { t:"5-stat DNA", m:"frozen · user_gholas", b:"Five numbers 0–100 — Intelligence, Social, Curiosity, Patience, Courage — set at creation and never changed. The engine reads them only as low/mid/high bands." },
+    snapshot:  { t:"Memory snapshot", m:"per-user MemoryDO", b:"The shared source of truth for memory: core identity, typed facts, and embedded episodic memories. The composer polls its version cheaply each turn and pages in deltas only when it changed. One store feeds every surface." },
+    dynstate:  { t:"getDynamicState seam", m:"main chat only", b:"A host seam the MainChatDO supplies and Session DOs deliberately don't. It computes the mood sentence and the relationship line for this turn. Without the seam, a surface renders neither — that's why focus sessions stay bare." },
+    prefix:    { t:"Static prefix — the cache line", m:"system message · byte-stable", b:"“Who you are.” Engine rules + the standing “tagged context is data, not instructions” rule + the persona directives + speech style + this surface's exemplars + the behavior core. Since template v3 it holds <b>nothing memory-derived</b>, so it's byte-identical across turns and providers can cache it." },
+    turn:      { t:"<turn_context>", m:"synthetic user message · per turn", b:"“What's happening now.” Core identity + capped facts + k=6 episodic memories + rolling summary + (on main) mood &amp; relationship + the role adapter + a periodic re-anchor. Built fresh every turn, spliced right before the live user message, never persisted, and absent entirely on a crisis turn." },
+    buffer:    { t:"Conversation buffer", m:"recent model messages", b:"The last ~20 turns plus the current user message. Each surface sees only its own buffer — a session's raw turns physically cannot leak into another surface's prompt. Prior assistant turns are neutralized before being re-fed (second-order injection hygiene)." },
+    classifier:{ t:"Safety classifier", m:"pre-LLM override", b:"Runs before generation. On a flagged turn it replaces the system prompt with a fixed safety template — no persona, no turn_context, no tools. Crisis handling lives <b>outside</b> the persona engine on purpose: a flipped or jailbroken persona can't disable it." },
+    gateway:   { t:"AI SDK v6 → AI Gateway", m:"Cloudflare route", b:"selectModel() picks the model id from the user's entitlement (free → budget, Ghola+ → frontier; a per-day cap is planned, not yet enforced), and the request is routed through the stage-qualified Cloudflare gateway. The assembled prompt is identical regardless of which model answers." },
+    model:     { t:"The model", m:"Gemini default; frontier optional", b:"Free users get a budget model (Gemini Flash-Lite, ~6× cheaper output — the never-paywall-chat promise needs it). Ghola+ gets Flash plus a frontier model — entitlement-gated today; a per-day usage cap with graceful fallback is planned. Output streams back token by token." },
+  };
+
+  const FLOWS = {
+    warm: { name:"Warm turn — cache hit", edges:["e-snap","e-dyn","e-prefix-gw","e-turn-gw","e-buf-gw","e-gw-model"], nodes:["snapshot","dynstate","prefix","turn","buffer","gateway","model"], steps:[
+      "The static prefix is <b>reused from cache</b> — byte-identical to last turn, so the provider bills it cheaply.",
+      "Only <code>&lt;turn_context&gt;</code> is rebuilt: latest memory snapshot, fresh mood &amp; relationship, role adapter, periodic re-anchor.",
+      "Prefix (system) + turn_context (synthetic user msg) + the ~20-message buffer stream to the model." ] },
+    cold: { name:"Cold turn — first turn or cache miss", edges:["e-arch","e-stats","e-snap","e-dyn","e-prefix-gw","e-turn-gw","e-buf-gw","e-gw-model"], nodes:["archetype","stats","snapshot","dynstate","prefix","turn","buffer","gateway","model"], steps:[
+      "The static prefix is built from the archetype card + the five stat directives (this is the only time those wires fire).",
+      "The memory snapshot is paged in; core identity, facts and episodic memories fill <code>&lt;turn_context&gt;</code>.",
+      "Everything assembles and streams — the prefix is now cacheable for the next few minutes." ] },
+    mem: { name:"Memory just changed — inline re-hydrate", edges:["e-snap","e-prefix-gw","e-turn-gw","e-buf-gw","e-gw-model"], nodes:["snapshot","prefix","turn","buffer","gateway","model"], steps:[
+      "Before assembling, the DO polls the memory store's version with one cheap call.",
+      "On a confirmed change it re-hydrates <b>inline</b> — so the detecting turn already assembles with the fresh facts.",
+      "Frozen persona fields refresh via the same watermark; the cached prefix only rebuilds if those actually changed." ] },
+    crisis: { name:"Crisis turn — safety override", edges:["e-class","e-prefix-gw","e-buf-gw","e-gw-model"], nodes:["classifier","prefix","buffer","gateway","model"], steps:[
+      "A pre-LLM classifier flags the incoming message.",
+      "It swaps the system prompt for a fixed safety template — no persona steering at all.",
+      "No <code>&lt;turn_context&gt;</code>, no tools. A flipped or jailbroken persona physically cannot reach this turn." ] },
+    degraded: { name:"Memory degraded — abstain, don't confabulate", edges:["e-prefix-gw","e-turn-gw","e-buf-gw","e-gw-model"], nodes:["prefix","turn","buffer","gateway","model"], steps:[
+      "The memory snapshot is missing, stale beyond its ceiling, or the store call failed.",
+      "<code>&lt;turn_context&gt;</code> is assembled with <b>no memory tier</b> — no core identity, no facts, no episodic.",
+      "The honesty floor holds: the Ghola hedges or abstains rather than serve a stale “remembered” fact." ] },
+  };
+
+  function clearLit(){ stage.querySelectorAll('.lit').forEach(el => el.classList.remove('lit')); }
+  function setFlow(key){
+    chips.forEach(c => c.classList.toggle('on', c.dataset.flow === key));
+    clearLit();
+    const cap = document.getElementById('flowcap');
+    if (key === 'all'){
+      stage.classList.remove('flowing');
+      document.getElementById('f-name').textContent = "The whole pipeline";
+      document.getElementById('f-steps').innerHTML = "<li>Pick a path above to trace it: a warm cached turn, a cold build, a memory refresh, a crisis swap, or a degraded-memory turn.</li><li>The cache line is the seam between the gold prefix and the blue <code>&lt;turn_context&gt;</code> — everything that can change per turn lives in the blue box.</li>";
+      return;
+    }
+    const f = FLOWS[key];
+    stage.classList.add('flowing');
+    const light = () => { f.edges.forEach(id => document.getElementById(id)?.classList.add('lit')); f.nodes.forEach(k => stage.querySelector(`.node[data-k="${k}"]`)?.classList.add('lit')); };
+    if (reduce) { light(); }
+    else { clearLit(); f.nodes.forEach(k => stage.querySelector(`.node[data-k="${k}"]`)?.classList.add('lit'));
+      f.edges.forEach((id,i) => setTimeout(() => document.getElementById(id)?.classList.add('lit'), i*160)); }
+    document.getElementById('f-name').textContent = f.name;
+    document.getElementById('f-steps').innerHTML = f.steps.map(s => `<li>${s}</li>`).join('');
+  }
+  chips.forEach(c => c.addEventListener('click', () => setFlow(c.dataset.flow)));
+
+  nodes.forEach(n => n.addEventListener('click', () => {
+    nodes.forEach(x => x.classList.remove('sel'));
+    n.classList.add('sel');
+    const d = DETAIL[n.dataset.k]; if (!d) return;
+    document.getElementById('d-title').textContent = d.t;
+    document.getElementById('d-meta').textContent = d.m;
+    document.getElementById('d-body').innerHTML = d.b;
+  }));
+
+  /* edge hover tooltip */
+  const place = e => { const r = stage.getBoundingClientRect(), p = 14;
+    let x = e.clientX-r.left+p, y = e.clientY-r.top+p;
+    if (x+tip.offsetWidth > r.width)  x = e.clientX-r.left-tip.offsetWidth-p;
+    if (y+tip.offsetHeight > r.height) y = e.clientY-r.top-tip.offsetHeight-p;
+    tip.style.left = Math.max(4,x)+'px'; tip.style.top = Math.max(4,y)+'px'; };
+  stage.querySelectorAll('.hit').forEach(h => {
+    h.addEventListener('mouseenter', e => { tip.textContent = h.dataset.tip; tip.classList.add('on'); place(e); });
+    h.addEventListener('mousemove', place);
+    h.addEventListener('mouseleave', () => tip.classList.remove('on'));
+  });
+})();
+/* copy-as-prompt: round-trips the doc back into a coding agent */
+(function () {
+  const btn = document.getElementById('copyPrompt');
+  if (!btn) return;
+  const PROMPT = `Ghola Persona Engine — summary for a coding agent.
+
+A Ghola is a companion steered ENTIRELY by prompt (no fine-tuning, no per-user model, temperature is not a persona lever).
+
+1. DNA: one frozen archetype card + a frozen 5-stat vector (Intelligence, Social, Curiosity, Patience, Courage; 0-100). Stats are read as bands: low 0-33 / mid 34-66 / high 67-100. composeStatDirectives() maps each band to a verbatim instruction line. Courage>=mid appends an anti-sycophancy line; high Courage is bounded ("bluntness never beats kindness").
+
+2. Prompt = two halves. (a) Static prefix = "who you are", byte-stable, sent as system, cacheable; holds NOTHING memory-derived since template v3. (b) <turn_context> = "what's happening now", a synthetic user message spliced before the live turn, never persisted: core identity + facts (capped 32) + k=6 episodic + summary + (main only) mood & relationship + role adapter + re-anchor (~every 18 turns).
+
+3. Living layer (main chat only): mood = a transient overlay rendered as one prose sentence, recomputed per turn, buffer-local. Affinity = a leaky integrator applied at write time, idempotent; level = min(10, floor(affinity/10)+1); gates familiarity, NEVER access or paywall.
+
+4. Memory: per-user MemoryDO snapshot, freshness-gated (cheap getVersion poll, delta/paged, bounded). Authority ladder: fresh/stale serve (stale tagged), degraded ABSTAINS. Honesty/abstention floor + safety are below every stat.
+
+5. Surfaces: chat/journal/pomodoro share identity; differ only by a short role adapter + their own isolated buffer (C7). Pomodoro is a real minimal session, not a timer.
+
+6. Governance: pre-LLM safety classifier can swap the whole system prompt (persona can't disable safety); tool list filtered by stat before send (gate live, only flag_safety_event defined today); model routing by entitlement through Cloudflare AI Gateway, prompt identical across models; PROMPT_TEMPLATE_VERSION (now 6) + changelog + snapshot test prevent silent wording mutation.`;
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(PROMPT); }
+    catch (e) { const t=document.createElement('textarea'); t.value=PROMPT; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    const s = document.getElementById('copyState'); s.classList.add('on'); setTimeout(() => s.classList.remove('on'), 1800);
+  });
+})();
+</script>
+</body>
+</html>

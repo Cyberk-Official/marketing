@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat &amp; Memory — Ghola architecture</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2036%2036'%3E%3Cpath%20fill='%23B5471F'%20d='M18%200.516998L2.44189%209.25852V26.7415L18%2035.483L33.5581%2026.7415V9.25852L18%200.516998ZM4.02163%2011.1717L17.0756%2033.1891L4.02163%2025.854V11.1717ZM18.8074%2018.451L29.3696%2012.5126L18.8074%2030.3133V18.451ZM18.015%2017.1222L7.43027%2011.1668H28.6047L18.015%2017.1222ZM17.2277%2018.4558V30.3714L6.62794%2012.4908L17.2277%2018.4535V18.4558ZM31.9784%2011.1886V25.8564L18.9244%2033.1916L31.9784%2011.1886ZM4.94107%209.62948L18%202.29197L31.0565%209.62948H4.94356H4.94107Z'/%3E%3C/svg%3E">
+<script>
+  (function () {
+    const saved = localStorage.getItem('theme');
+    const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.classList.toggle('dark', dark);
+  })();
+</script>
+<style>
+  :root {
+    --bg:#FAF8F4; --surface:#FFFFFF; --surface2:#F1ECE4; --surface3:#E9E2D6;
+    --ink:#16130E; --body:#3C372F; --muted:#857E70; --faint:#A39B8B;
+    --line:#D8D0C2; --line-soft:#E8E1D5;
+    --clay:#B5471F; --clay-soft:rgba(181,71,31,.10);
+    --teal:#0E6E7C; --teal-soft:rgba(14,110,124,.12);
+    --olive:#5E7A2E; --olive-soft:rgba(94,122,46,.12);
+    --gold:#A87A22; --gold-soft:rgba(168,122,34,.12);
+    --slate:#5A6B7C; --slate-soft:rgba(90,107,124,.10);
+    --serif:ui-serif, Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans:-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --mono:ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  html.dark {
+    --bg:#100F0D; --surface:#1A1916; --surface2:#232120; --surface3:#2D2A27;
+    --ink:#F7F3EC; --body:#D6CFC2; --muted:#938B7C; --faint:#6E665A;
+    --line:#332F2A; --line-soft:#262320;
+    --clay:#E07A4E; --clay-soft:rgba(224,122,78,.14);
+    --teal:#3FAEBE; --teal-soft:rgba(63,174,190,.15);
+    --olive:#9CC061; --olive-soft:rgba(156,192,97,.15);
+    --gold:#D6A848; --gold-soft:rgba(214,168,72,.15);
+    --slate:#8DA1B4; --slate-soft:rgba(141,161,180,.14);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; }
+  body {
+    background:var(--bg); color:var(--body); font-family:var(--sans);
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+    overflow-wrap:break-word;
+  }
+  ::selection { background:var(--clay-soft); }
+
+  /* ── top bar ─────────────────────────── */
+  .bar {
+    position:sticky; top:0; z-index:50; backdrop-filter:blur(10px);
+    background:color-mix(in srgb, var(--bg) 86%, transparent);
+    border-bottom:1px solid var(--line-soft);
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:11px 22px;
+  }
+  .bar h1 { font-family:var(--serif); font-weight:600; font-size:18px; color:var(--ink); letter-spacing:-.01em; }
+  .bar .sub { font-family:var(--mono); font-size:10px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+  /* brand logo — inline monochrome SVG recoloured via theme token (one asset, both themes) */
+  .brand { display:flex; align-items:center; flex:none; }
+  .brand svg { height:21px; width:auto; display:block; }
+  .brand svg path { fill:var(--ink); }
+  .brand-sep { flex:none; width:1px; height:24px; background:var(--line); margin:0 2px; }
+  @media (max-width:560px){ .brand-sep, .bar .sub { display:none; } }
+  .spacer { flex:1; }
+  #themeToggle, .ghost {
+    font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.07em;
+    padding:6px 11px; border:1px solid var(--line); border-radius:7px; background:transparent;
+    color:var(--muted); cursor:pointer; transition:all .15s ease;
+  }
+  #themeToggle:hover, .ghost:hover { color:var(--ink); border-color:var(--muted); }
+  a.ghost { text-decoration:none; }
+
+  .wrap { max-width:1180px; margin:0 auto; padding:0 22px; }
+  section { padding:46px 0; border-top:1px solid var(--line-soft); }
+  section:first-of-type { border-top:none; }
+  .eyebrow { font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--clay); margin-bottom:10px; }
+  h2 { font-family:var(--serif); font-weight:600; font-size:30px; color:var(--ink); letter-spacing:-.02em; line-height:1.15; margin-bottom:8px; }
+  h3 { font-family:var(--serif); font-weight:600; font-size:20px; color:var(--ink); margin:26px 0 8px; letter-spacing:-.01em; }
+  h2 .vn, h3 .vn { display:block; font-family:var(--sans); font-weight:400; font-size:14px; color:var(--muted); letter-spacing:0; margin-top:4px; }
+  p { margin:10px 0; max-width:74ch; }
+  p.lead { font-size:18px; color:var(--ink); max-width:70ch; }
+  strong { color:var(--ink); font-weight:650; }
+  em { color:var(--clay); font-style:normal; font-weight:600; }
+  code { font-family:var(--mono); font-size:.86em; background:var(--surface2); border:1px solid var(--line-soft); padding:.5px 5px; border-radius:5px; color:var(--clay); }
+  html.dark code { color:var(--gold); }
+  .muted { color:var(--muted); }
+
+  /* ── hero ───────────────────────────── */
+  .hero { padding:54px 0 30px; }
+  .hero h2 { font-size:40px; }
+  .axes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:26px; }
+  .axes > * { min-width:0; }
+  .axis { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px; position:relative; overflow:hidden; }
+  .axis::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent,var(--clay)); }
+  .axis.t1 { --accent:var(--clay); } .axis.t2 { --accent:var(--teal); } .axis.t3 { --accent:var(--olive); }
+  .axis .n { font-family:var(--mono); font-size:11px; color:var(--accent,var(--clay)); letter-spacing:.05em; }
+  .axis h4 { font-family:var(--serif); font-size:17px; color:var(--ink); margin:6px 0; font-weight:600; }
+  .axis p { font-size:13.5px; margin:0; color:var(--body); }
+  @media (max-width:760px){ .axes { grid-template-columns:1fr; } }
+
+  .takeaways { list-style:none; margin:24px 0 0; display:grid; gap:8px; }
+  .takeaways li { padding-left:30px; position:relative; font-size:14.5px; max-width:80ch; }
+  .takeaways li::before { content:counter(li); counter-increment:li; position:absolute; left:0; top:1px;
+    width:21px; height:21px; border-radius:50%; background:var(--clay-soft); color:var(--clay);
+    font-family:var(--mono); font-size:11px; font-weight:700; display:grid; place-items:center; }
+  .takeaways { counter-reset:li; }
+
+  /* ── diagram stage ──────────────────── */
+  .stagewrap { background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin-top:8px; }
+  .stagebar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:12px 14px; border-bottom:1px solid var(--line-soft); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-family:var(--mono); font-size:11px; letter-spacing:.03em; padding:6px 11px; border:1px solid var(--line);
+    border-radius:999px; background:transparent; color:var(--muted); cursor:pointer; transition:all .15s ease; }
+  .chip:hover { color:var(--ink); border-color:var(--muted); }
+  .chip.on { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+  .hint { font-family:var(--mono); font-size:10.5px; color:var(--faint); }
+  .stage { position:relative; }
+  .stage svg { display:block; width:100%; height:auto; }
+
+  .zone rect { fill:color-mix(in srgb, var(--ink) 2.5%, transparent); stroke:var(--line); stroke-width:1; stroke-dasharray:4 5; }
+  html.dark .zone rect { fill:color-mix(in srgb, var(--ink) 16%, transparent); }
+  .zone .zt { font-family:var(--mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; fill:var(--muted); }
+  .zone .zs { font-family:var(--mono); font-size:10px; fill:var(--faint); }
+
+  .node { cursor:pointer; }
+  .node rect { fill:var(--surface); stroke:var(--line); stroke-width:1.5; transition:stroke .15s ease, filter .15s ease; }
+  .node:hover rect { stroke:var(--muted); }
+  .node.sel rect { stroke:var(--clay) !important; stroke-width:2.4; }
+  .node .t { font-family:var(--sans); font-size:14px; font-weight:650; fill:var(--ink); pointer-events:none; }
+  .node .m { font-family:var(--mono); font-size:10.5px; fill:var(--muted); pointer-events:none; }
+  .node .k { font-family:var(--mono); font-size:9.5px; letter-spacing:.07em; text-transform:uppercase; pointer-events:none; }
+  .node.do rect { fill:var(--teal-soft); stroke:var(--teal); }
+  .node.do .k { fill:var(--teal); }
+  .node.mem rect { fill:var(--clay-soft); stroke:var(--clay); stroke-width:2; }
+  .node.mem .k { fill:var(--clay); }
+  .node.async rect { fill:var(--olive-soft); stroke:var(--olive); }
+  .node.async .k { fill:var(--olive); }
+  .node.store rect { fill:var(--gold-soft); stroke:var(--gold); }
+  .node.store .k { fill:var(--gold); }
+  .node.ext rect { fill:var(--slate-soft); stroke:var(--slate); stroke-dasharray:6 3; }
+  .node.ext .k { fill:var(--slate); }
+
+  .edge { stroke:var(--muted); stroke-width:1.6; fill:none; marker-end:url(#ar); transition:opacity .2s ease, stroke .2s ease; }
+  .edge.dash { stroke-dasharray:5 4; }
+  .elbl { font-family:var(--mono); font-size:10px; fill:var(--muted); transition:opacity .2s ease;
+          paint-order:stroke; stroke:var(--bg); stroke-width:3px; stroke-linejoin:round; }
+
+  /* wide invisible hover target so thin edges are easy to hit */
+  .hit { stroke:transparent; stroke-width:20; fill:none; pointer-events:stroke; cursor:help; }
+  /* custom edge tooltip — opaque, sits above nodes, follows theme */
+  #edgetip { position:absolute; z-index:40; pointer-events:none; opacity:0; transform:translateY(2px);
+             transition:opacity .12s ease, transform .12s ease; max-width:300px;
+             font-family:var(--mono); font-size:11px; line-height:1.45; color:var(--ink);
+             background:var(--surface); border:1px solid var(--clay); border-radius:8px;
+             padding:7px 10px; box-shadow:0 6px 22px rgba(0,0,0,.22); white-space:normal; }
+  #edgetip.on { opacity:1; transform:translateY(0); }
+  #edgetip .h { color:var(--clay); font-weight:700; }
+
+  .stage.flowing .edge { opacity:.10; }
+  .stage.flowing .elbl { opacity:.08; }
+  .stage.flowing .node { opacity:.26; }
+  .stage.flowing .zone { opacity:.4; }
+  .stage.flowing .edge.lit { opacity:1; stroke:var(--clay); marker-end:url(#arc); stroke-dasharray:7 5; animation:march .9s linear infinite; }
+  .stage.flowing .elbl.lit { opacity:1; fill:var(--clay); }
+  .stage.flowing .node.lit { opacity:1; }
+  .stage.flowing .node.lit rect { stroke:var(--clay); }
+  @keyframes march { to { stroke-dashoffset:-12; } }
+  @media (prefers-reduced-motion:reduce){ .stage.flowing .edge.lit { animation:none; } }
+
+  .badge text { font-family:var(--mono); font-size:11px; font-weight:700; fill:var(--bg); }
+  .badge circle { fill:var(--clay); }
+  .badge { display:none; }
+  .stage.show-badges .badge { display:block; }
+
+  .panels { display:grid; grid-template-columns:1fr 1fr; gap:0; border-top:1px solid var(--line-soft); }
+  .panels > * { min-width:0; padding:16px 18px; }
+  #flowcap { border-right:1px solid var(--line-soft); }
+  #flowcap .fname { font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--clay); margin-bottom:8px; }
+  #flowcap ol { margin-left:18px; display:grid; gap:5px; }
+  #flowcap li { font-size:13px; line-height:1.5; }
+  #flowcap .none { font-size:13px; color:var(--muted); }
+  #detail h3 { margin:0 0 2px; font-size:17px; }
+  #detail .meta { font-family:var(--mono); font-size:10px; color:var(--muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:.05em; }
+  #detail p { font-size:13px; line-height:1.55; margin:0; }
+  @media (max-width:760px){ .panels { grid-template-columns:1fr; } #flowcap { border-right:none; border-bottom:1px solid var(--line-soft); } }
+
+  /* ── generic cards / tables ─────────── */
+  .grid { display:grid; gap:14px; }
+  .grid > * { min-width:0; }
+  .col2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .col3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  @media (max-width:760px){ .col2,.col3 { grid-template-columns:1fr; } }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .card h4 { font-family:var(--serif); font-size:16px; color:var(--ink); font-weight:600; margin-bottom:4px; }
+  .card .tag { font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
+  .card p { font-size:13.5px; margin:6px 0 0; }
+
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13.5px; }
+  th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
+  th { font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
+  td code { white-space:nowrap; }
+  .tbl-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:12px; }
+  .tbl-wrap table { margin:0; }
+  .tbl-wrap th { background:var(--surface2); }
+
+  .callout { border-radius:12px; padding:16px 18px; margin:16px 0; border:1px solid var(--line); position:relative; background:var(--surface); }
+  .callout.warn { border-color:color-mix(in srgb,var(--clay) 40%,var(--line)); background:var(--clay-soft); }
+  .callout.note { border-color:color-mix(in srgb,var(--teal) 35%,var(--line)); background:var(--teal-soft); }
+  .callout .ctag { font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.08em; font-weight:700; display:block; margin-bottom:5px; }
+  .callout.warn .ctag { color:var(--clay); } .callout.note .ctag { color:var(--teal); }
+  .callout p { margin:4px 0 0; font-size:13.5px; }
+
+  /* step list (hot path) */
+  .steps { counter-reset:s; display:grid; gap:0; margin-top:8px; }
+  .step { position:relative; padding:14px 0 14px 56px; border-left:2px solid var(--line); margin-left:18px; }
+  .step::before { counter-increment:s; content:counter(s,decimal-leading-zero); position:absolute; left:-15px; top:12px;
+    width:28px; height:28px; border-radius:50%; background:var(--surface); border:2px solid var(--clay); color:var(--clay);
+    font-family:var(--mono); font-size:11px; font-weight:700; display:grid; place-items:center; }
+  .step:last-child { border-left-color:transparent; }
+  .step h4 { font-family:var(--sans); font-size:14.5px; color:var(--ink); font-weight:650; margin-bottom:3px; }
+  .step p { font-size:13px; margin:0; }
+  .step .fn { font-family:var(--mono); font-size:11px; color:var(--teal); }
+
+  /* small inline svg figs */
+  .fig { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:8px; margin:14px 0; }
+  .fig svg { display:block; width:100%; height:auto; }
+  .figcap { font-family:var(--mono); font-size:10.5px; color:var(--muted); padding:2px 8px 8px; }
+  .fnode { fill:var(--surface2); stroke:var(--line); stroke-width:1.4; }
+  .fnode.on { fill:var(--clay-soft); stroke:var(--clay); }
+  .ft { font-family:var(--sans); font-size:12.5px; font-weight:600; fill:var(--ink); }
+  .fm { font-family:var(--mono); font-size:10px; fill:var(--muted); }
+  .fe { stroke:var(--muted); stroke-width:1.5; fill:none; marker-end:url(#far); }
+  .fe.dash { stroke-dasharray:5 4; }
+  .fe.warnpath { stroke:var(--clay); }
+
+  details { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:0 16px; margin:10px 0; }
+  summary { cursor:pointer; padding:13px 0; font-family:var(--sans); font-weight:600; color:var(--ink); font-size:14px; list-style:none; display:flex; align-items:center; gap:8px; }
+  summary::before { content:"▸"; color:var(--clay); transition:transform .15s ease; }
+  details[open] summary::before { transform:rotate(90deg); }
+  details > *:not(summary) { margin-bottom:14px; }
+  details p, details li { font-size:13.5px; }
+  details ul { margin-left:20px; }
+
+  .reveal { opacity:0; transform:translateY(14px); transition:opacity .5s ease, transform .5s ease; }
+  .reveal.in { opacity:1; transform:none; }
+
+  footer { padding:36px 22px 60px; text-align:center; color:var(--muted); font-family:var(--mono); font-size:11px; border-top:1px solid var(--line-soft); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-family:var(--mono); font-size:10.5px; color:var(--muted); padding:10px 14px; border-top:1px solid var(--line-soft); }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .sw { width:12px; height:12px; border-radius:3px; border:1.5px solid; }
+  .sw.do { background:var(--teal-soft); border-color:var(--teal); }
+  .sw.mem { background:var(--clay-soft); border-color:var(--clay); }
+  .sw.async { background:var(--olive-soft); border-color:var(--olive); }
+  .sw.store { background:var(--gold-soft); border-color:var(--gold); }
+  .sw.ext { background:var(--slate-soft); border-color:var(--slate); }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <span class="brand" aria-label="Cyberk" title="Cyberk">
+    <svg viewBox="0 0 195 37" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cyberk">
+      <g clip-path="url(#cyberk_wordmark_clip)">
+        <path d="M138.955 25.1564H119.148V26.8878H138.955V25.1564Z"/>
+        <path d="M137.134 17.0411H120.955V18.7725H137.134V17.0411Z"/>
+        <path d="M59.2724 9.76985C58.6602 9.49889 58.0044 9.3634 57.2901 9.3634H47.6121C46.898 9.3634 46.2566 9.49889 45.6445 9.7849C44.3473 10.3871 43.4436 11.3206 42.8606 12.6605C42.5983 13.2929 42.467 13.9704 42.467 14.693V21.8745C42.467 22.6122 42.5983 23.2897 42.8752 23.9371C43.4436 25.2619 44.3473 26.2105 45.6591 26.8127C46.242 27.0686 46.9125 27.2041 47.6267 27.2041H57.3047C58.0189 27.2041 58.6748 27.0686 59.3016 26.7976C60.5696 26.2105 61.4878 25.2619 62.0563 23.922C62.1291 23.7263 62.202 23.5155 62.2603 23.3198H60.4384C60.278 23.7112 60.0303 24.0726 59.7242 24.3888C59.0683 25.0663 58.2375 25.4276 57.3047 25.4276H47.6267C46.6939 25.4276 45.8631 25.0663 45.2073 24.3888C44.5513 23.7112 44.2016 22.838 44.2016 21.8745V14.693C44.2016 13.7294 44.5513 12.8563 45.2073 12.1787C45.8631 11.5012 46.6939 11.155 47.6267 11.155H57.3047C58.2375 11.155 59.0683 11.5163 59.7242 12.1787C60.0303 12.4949 60.278 12.8563 60.4529 13.2477H62.2749C62.2166 13.0369 62.1437 12.8262 62.0708 12.6304C61.4732 11.3206 60.5549 10.3721 59.2724 9.76985Z"/>
+        <path d="M109.207 9.73971C108.639 9.48378 108.041 9.36334 107.385 9.36334H92.3003V11.1399H107.385C108.202 11.1399 108.93 11.456 109.499 12.0582C110.082 12.6604 110.373 13.4283 110.373 14.2714C110.373 15.1146 110.067 15.8673 109.499 16.4846C108.916 17.1019 108.187 17.418 107.371 17.418H92.3003V27.2342H107.385C108.041 27.2342 108.639 27.1138 109.207 26.8578C109.79 26.6018 110.271 26.2556 110.723 25.8039C111.641 24.7952 112.093 23.6661 112.093 22.3411C112.093 21.212 111.744 20.1883 111 19.2096L110.315 18.3063L111.015 17.418C111.35 16.9965 111.613 16.5147 111.787 15.9877C111.976 15.4306 112.079 14.8585 112.079 14.3166C112.079 12.9616 111.627 11.8174 110.694 10.8238C110.271 10.3419 109.776 9.99563 109.207 9.73971ZM110.388 22.311C110.388 23.1541 110.082 23.922 109.513 24.5242C108.945 25.1264 108.202 25.4426 107.4 25.4426H94.0202V19.1795H107.4C108.216 19.1795 108.945 19.4957 109.528 20.1129C110.082 20.7151 110.388 21.468 110.388 22.311Z"/>
+        <path d="M138.955 9.55914H119.148V11.2905H138.955V9.55914Z"/>
+        <path d="M162.684 21.9648L164.215 21.2271C165.658 20.5346 166.678 19.4656 167.319 17.945C167.625 17.1772 167.786 16.3642 167.786 15.5813C167.786 14.7834 167.625 13.9704 167.304 13.1574C166.649 11.6368 165.599 10.5528 164.113 9.86021C163.398 9.52897 162.655 9.37845 161.839 9.37845L148.007 9.3634V11.155H161.839C162.99 11.155 164.01 11.6066 164.827 12.4498C165.643 13.2929 166.066 14.3768 166.066 15.5813C166.066 16.7707 165.643 17.8546 164.827 18.6978C164.01 19.5409 162.976 19.9926 161.839 19.9926H148.007V27.2192H149.712V21.7691H160.455L164.332 27.2192H166.444L162.684 21.9648Z"/>
+        <path d="M70.0435 9.57343C70.0435 9.57343 67.8135 9.57343 67.7406 9.57343C67.7989 9.63369 76.5732 19.1036 76.5732 19.1036C76.5732 19.1036 76.5732 23.9514 76.5732 26.7367C76.5732 26.812 76.5732 26.8872 76.5732 26.9475C77.2582 26.9475 77.6227 26.9475 78.2931 26.9475C78.2931 26.9174 78.3077 18.5014 78.3077 18.5014L70.0435 9.57343Z"/>
+        <path d="M85.0853 9.55914C85.0853 9.55914 79.0657 15.8372 78.6868 16.2287C79.1386 16.6955 79.4301 17.0116 79.8819 17.4934C82.2723 14.9641 85.0124 12.1186 87.4319 9.57419C86.5866 9.55914 85.0853 9.55914 85.0853 9.55914Z"/>
+        <path d="M185.494 14.5726L191.368 9.55914H188.584L177.579 18.6978V9.55914H175.802V26.9482H177.579V21.0766L184.11 15.7318L191.98 26.9482H194.151L185.494 14.5726Z"/>
+        <path d="M16.1013 0.815918L0.543213 9.55744V27.0404L16.1013 35.7819L31.6595 27.0404V9.55744L16.1013 0.815918ZM2.12295 11.4706L15.1769 33.488L2.12295 26.1529V11.4706ZM16.9087 18.75L27.4709 12.8116L16.9087 30.6122V18.75ZM16.1163 17.4212L5.53159 11.4657H26.706L16.1163 17.4212ZM15.329 18.7547V30.6704L4.72926 12.7897L15.329 18.7524V18.7547ZM30.0797 11.4875V26.1554L17.0257 33.4905L30.0797 11.4875ZM3.04239 9.9284L16.1013 2.59089L29.1579 9.9284H3.04488H3.04239Z"/>
+      </g>
+      <defs><clipPath id="cyberk_wordmark_clip"><rect width="194.625" height="36.0329" fill="white"/></clipPath></defs>
+    </svg>
+  </span>
+  <span class="brand-sep" aria-hidden="true"></span>
+  <div>
+    <h1>Chat &amp; Memory — Ghola architecture</h1>
+    <div class="sub">MemoryDO · MainChatDO · SessionDO</div>
+  </div>
+  <div class="spacer"></div>
+  <a class="ghost" href="#topo">↓ Diagram</a>
+  <button id="themeToggle">Theme</button>
+</div>
+
+<!-- ════════ HERO ════════ -->
+<div class="wrap">
+<section class="hero">
+  <div class="eyebrow">docs/design/chat-memory.md · reconciled with shipped code</div>
+  <h2>One shared brain, three Durable Object layers<span class="vn">A single “memory”, many conversation surfaces — their in-process state never mixes.</span></h2>
+  <p class="lead">Ghola's whole chat + memory system turns on <strong>two axes</strong> the architecture decision locked in. Grasp these two and you have 90% of the rest.</p>
+
+  <div class="axes">
+    <div class="axis t1 reveal">
+      <div class="n">AXIS 1 · ownership</div>
+      <h4>Memory belongs to one MemoryDO per user</h4>
+      <p>MemoryDO is the <strong>single writer</strong> of the brain. Every mutation serializes here. Chat DOs only <em>read</em> it through a hydrated <strong>snapshot</strong> — no RPC per turn.</p>
+    </div>
+    <div class="axis t2 reveal">
+      <div class="n">AXIS 2 · isolation</div>
+      <h4>Each surface is its own single-writer DO</h4>
+      <p><code>MainChatDO</code> for the perpetual main thread; each auxiliary session is one <code>SessionDO</code>. Two conversations <strong>cannot</strong> share in-process state → anti-contamination by construction.</p>
+    </div>
+    <div class="axis t3 reveal">
+      <div class="n">UNCHANGED</div>
+      <h4>Neon = source of truth + async sink</h4>
+      <p>Chat DOs never touch Neon on the hot path. MemoryDO mirrors to Neon through a durable <strong>outbox</strong>. Upstash Redis is gone entirely.</p>
+    </div>
+  </div>
+
+  <ol class="takeaways reveal">
+    <li><strong>The hot path reads locally.</strong> Episodic recall = brute-force over vectors right inside the chat DO's isolate, on the hydrated snapshot — no pgvector, no RPC per turn.</li>
+    <li><strong>Freshness via a cheap poll.</strong> Each turn calls <code>getVersion()</code>; only on a version change does it pull a delta <code>getSnapshot()</code>. States: <em>fresh / stale / degraded</em>.</li>
+    <li><strong>Persist-on-accept.</strong> The user message is durable the moment it's accepted, not when the stream finishes → “no lost messages”.</li>
+    <li><strong>Branching is MAIN-only.</strong> Edit/retry create sibling branches; <code>active_timeline</code> is O(1); switching branches can <em>retract</em> the memories of an abandoned branch.</li>
+    <li><strong>Two memory-write paths:</strong> main is inline-debounced (~12 min); a session close → Queue → extraction worker → <code>applyMemoryOps</code> (one idempotent transaction).</li>
+    <li><strong>A nightly sleep-cycle</strong> (Cron ~03:00 local) rewrites core-identity, reflects, prunes/compacts, rebuilds pgvector, pushes a fresh snapshot + bumps <code>memory_version</code>.</li>
+  </ol>
+</section>
+</div>
+
+<!-- ════════ TOPOLOGY DIAGRAM ════════ -->
+<div class="wrap">
+<section id="topo">
+  <div class="eyebrow">§1 + §3 · topology &amp; hot-path</div>
+  <h2>Interactive diagram<span class="vn">Click any node for its role. Click a “flow” above to watch the path light up step by step.</span></h2>
+
+  <div class="stagewrap">
+    <div class="stagebar">
+      <div class="chips" id="chips">
+        <button class="chip on" data-flow="all">All</button>
+        <button class="chip" data-flow="hot">Chat turn (hot)</button>
+        <button class="chip" data-flow="fresh">Freshness poll</button>
+        <button class="chip" data-flow="session">Session close → extract</button>
+        <button class="chip" data-flow="promote">Promote main (alarm)</button>
+        <button class="chip" data-flow="retract">Branch retract</button>
+        <button class="chip" data-flow="sleep">Nightly sleep-cycle</button>
+      </div>
+      <div class="spacer"></div>
+      <span class="hint">⌖ click node · ⚡ click flow</span>
+    </div>
+
+    <div class="stage" id="stage">
+      <svg viewBox="0 0 1600 1020" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ghola chat and memory architecture diagram">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+          <marker id="arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--clay)"/></marker>
+        </defs>
+
+        <!-- zones -->
+        <g class="zone"><rect x="24" y="140" width="212" height="470" rx="14"/><text class="zt" x="44" y="168">Edge</text></g>
+        <g class="zone"><rect x="268" y="140" width="252" height="600" rx="14"/><text class="zt" x="288" y="168">Conversation DOs</text><text class="zs" x="288" y="184">single-writer / surface</text></g>
+        <g class="zone"><rect x="556" y="140" width="262" height="600" rx="14"/><text class="zt" x="576" y="168">Control plane</text><text class="zs" x="576" y="184">single memory writer</text></g>
+        <g class="zone"><rect x="854" y="140" width="246" height="600" rx="14"/><text class="zt" x="874" y="168">Async pipeline</text></g>
+        <g class="zone"><rect x="1136" y="140" width="440" height="470" rx="14"/><text class="zt" x="1156" y="168">Backend · source of truth</text></g>
+        <g class="zone"><rect x="268" y="858" width="872" height="150" rx="14"/><text class="zt" x="288" y="886">Model providers</text></g>
+
+        <!-- edges -->
+        <path class="edge" id="e-cw"  d="M130,302 L130,360"/>
+        <path class="hit" data-tip="POST /chat" aria-label="POST /chat" d="M130,302 L130,360"/>
+        <path class="edge" id="e-wm"  d="M216,378 C258,360 250,290 288,285"/>
+        <path class="edge" id="e-ws"  d="M216,420 C258,440 250,505 288,512"/>
+        <path class="edge dash" id="e-mm" d="M500,300 C544,312 556,372 584,376"/>
+        <path class="hit" data-tip="getVersion · getSnapshot · applyMemoryOps" aria-label="getVersion, getSnapshot, applyMemoryOps" d="M500,300 C544,312 556,372 584,376"/>
+        <path class="edge dash" id="e-sm" d="M500,470 C544,466 556,452 584,448"/>
+        <path class="edge" id="e-mstream" d="M500,340 C548,430 524,800 484,900"/>
+        <path class="edge" id="e-membed"  d="M500,312 C540,460 540,610 566,654 S 800,898 824,900"/>
+        <path class="edge" id="e-sstream" d="M394,600 C394,742 432,806 444,900"/>
+        <path class="edge" id="e-sembed"  d="M500,556 C566,680 706,820 862,900"/>
+        <path class="edge" id="e-squeue" d="M500,500 C660,470 740,290 876,272"/>
+        <path class="hit" data-tip="on close: session.closed" aria-label="on close: session.closed" d="M500,500 C660,470 740,290 876,272"/>
+        <path class="edge" id="e-qw2"   d="M976,304 L976,344"/>
+        <path class="edge dash" id="e-w2s" d="M876,392 C720,372 640,520 500,524"/>
+        <path class="edge" id="e-w2embed" d="M1040,472 C1124,628 1080,824 1028,900"/>
+        <path class="edge" id="e-w2mem"  d="M876,420 C842,428 818,432 790,434"/>
+        <path class="hit" data-tip="semanticTopKBatch · applyMemoryOps" aria-label="semanticTopKBatch, applyMemoryOps" d="M876,420 C842,428 818,432 790,434"/>
+        <path class="edge dash" id="e-memneon" d="M784,322 C920,176 1050,176 1180,300"/>
+        <path class="hit" data-tip="async outbox mirror" aria-label="async outbox mirror" d="M784,322 C920,176 1050,176 1180,300"/>
+        <path class="edge dash" id="e-neonmem" d="M1180,512 C1000,706 800,706 692,572"/>
+        <path class="hit" data-tip="nightly snapshot push + version bump" aria-label="nightly snapshot push and version bump" d="M1180,512 C1000,706 800,706 692,572"/>
+        <path class="edge" id="e-cronmem" d="M876,548 C838,532 814,512 790,506"/>
+        <path class="edge" id="e-cronneon" d="M1076,556 C1120,540 1150,520 1180,506"/>
+
+        <!-- Edge method names live in two collision-free channels, not as floating SVG labels:
+             (1) hover an edge → native <title> tooltip (below); (2) pick a flow → the steps panel
+             (#f-steps) lists each hop's methods in order. Static overlays were colliding with nodes. -->
+
+        <!-- nodes -->
+        <g class="node" data-k="client">
+          <rect x="44" y="210" width="172" height="92" rx="10"/>
+          <text class="k" x="60" y="234">CLIENT</text>
+          <text class="t" x="60" y="256">useChat</text>
+          <text class="m" x="60" y="276">resume:true · SSE</text>
+          <text class="m" x="60" y="292">clientId ULID</text>
+        </g>
+        <g class="node" data-k="worker">
+          <rect x="44" y="360" width="172" height="120" rx="10"/>
+          <text class="k" x="60" y="384">WORKER · HONO</text>
+          <text class="t" x="60" y="406">/chat gate</text>
+          <text class="m" x="60" y="426">auth · age 18+</text>
+          <text class="m" x="60" y="444">rate-limit</text>
+          <text class="m" x="60" y="462">safety INPUT scan</text>
+        </g>
+
+        <g class="node do" data-k="mainchat">
+          <rect x="288" y="200" width="212" height="170" rx="10"/>
+          <text class="k" x="306" y="226">DURABLE OBJECT · per user</text>
+          <text class="t" x="306" y="250">MainChatDO</text>
+          <text class="m" x="306" y="272">buffer ~20 turns</text>
+          <text class="m" x="306" y="290">branching DAG · active_timeline</text>
+          <text class="m" x="306" y="308">live mood · stream buffer</text>
+          <text class="m" x="306" y="326">hydrated snapshot (read-only)</text>
+          <text class="m" x="306" y="352">getByName("${uid}:main")</text>
+        </g>
+        <g class="node do" data-k="session">
+          <rect x="288" y="430" width="212" height="170" rx="10"/>
+          <text class="k" x="306" y="456">DURABLE OBJECT · per session</text>
+          <text class="t" x="306" y="480">SessionDO</text>
+          <text class="m" x="306" y="502">kind=pomodoro · linear</text>
+          <text class="m" x="306" y="520">lifecycle FSM + own alarm()</text>
+          <text class="m" x="306" y="538">raw transcript (~30d → GC)</text>
+          <text class="m" x="306" y="556">hydrated snapshot (read-only)</text>
+          <text class="m" x="306" y="582">getByName(sessionId)</text>
+        </g>
+
+        <g class="node mem" data-k="memory">
+          <rect x="584" y="300" width="206" height="270" rx="10"/>
+          <text class="k" x="602" y="326">SINGLE WRITER</text>
+          <text class="t" x="602" y="350">MemoryDO</text>
+          <text class="m" x="602" y="372">core-identity</text>
+          <text class="m" x="602" y="390">typed facts</text>
+          <text class="m" x="602" y="408">episodic vectors 1024d</text>
+          <text class="m" x="602" y="426">memory_version</text>
+          <text class="m" x="602" y="444">processed_sessions</text>
+          <text class="m" x="602" y="462">neon_mirror_outbox</text>
+          <text class="m" x="602" y="486">daily-cap · gacha lock</text>
+          <text class="m" x="602" y="504">budget · deferral ledger</text>
+          <text class="m" x="602" y="530">14 RPC methods</text>
+          <text class="m" x="602" y="548">alarm() drain + re-drive</text>
+        </g>
+
+        <g class="node async" data-k="queue">
+          <rect x="876" y="200" width="200" height="104" rx="10"/>
+          <text class="k" x="892" y="224">QUEUE + DLQ</text>
+          <text class="t" x="892" y="246">session.closed</text>
+          <text class="m" x="892" y="266">ghola-session-closed</text>
+          <text class="m" x="892" y="284">maxRetries=3 → DLQ(20)</text>
+        </g>
+        <g class="node async" data-k="worker2">
+          <rect x="876" y="344" width="200" height="128" rx="10"/>
+          <text class="k" x="892" y="368">QUEUE CONSUMER</text>
+          <text class="t" x="892" y="390">Extraction worker</text>
+          <text class="m" x="892" y="410">getRawTranscript</text>
+          <text class="m" x="892" y="428">LLM extract · add/update/delete</text>
+          <text class="m" x="892" y="446">batch decide / dedup</text>
+          <text class="m" x="892" y="464">repair Neon conv row</text>
+        </g>
+        <g class="node async" data-k="cron">
+          <rect x="876" y="512" width="200" height="96" rx="10"/>
+          <text class="k" x="892" y="536">CRON · hourly</text>
+          <text class="t" x="892" y="558">Sleep-cycle</text>
+          <text class="m" x="892" y="578">bucket ≈ 03:00 local</text>
+          <text class="m" x="892" y="596">COALESCE(tz,'UTC')</text>
+        </g>
+
+        <g class="node store" data-k="neon">
+          <rect x="1180" y="230" width="372" height="300" rx="10"/>
+          <text class="k" x="1198" y="256">SOURCE OF TRUTH + ASYNC SINK</text>
+          <text class="t" x="1198" y="280">Neon (Postgres)</text>
+          <text class="m" x="1198" y="304">messages DAG · user_facts</text>
+          <text class="m" x="1198" y="322">core_memory_blocks</text>
+          <text class="m" x="1198" y="340">extracted_facts + pgvector</text>
+          <text class="m" x="1198" y="358">conversations · R2 archive ptr</text>
+          <text class="m" x="1198" y="388">pgvector used ONLY by the nightly job</text>
+          <text class="m" x="1198" y="406">chat DOs never touch the hot path</text>
+        </g>
+
+        <g class="node ext" data-k="aigw">
+          <rect x="300" y="900" width="368" height="84" rx="10"/>
+          <text class="k" x="318" y="924">PER-TURN GENERATION</text>
+          <text class="t" x="318" y="946">AI Gateway → model</text>
+          <text class="m" x="318" y="966">default gemini-2.5-flash · by tier</text>
+        </g>
+        <g class="node ext" data-k="openrouter">
+          <rect x="716" y="900" width="400" height="84" rx="10"/>
+          <text class="k" x="734" y="924">EMBEDDINGS · as shipped</text>
+          <text class="t" x="734" y="946">OpenRouter · bge-m3 (1024d)</text>
+          <text class="m" x="734" y="966">⚠ design says “Workers AI” — code uses OpenRouter</text>
+        </g>
+
+        <!-- flow badges (step numbers, shown while a flow is active) -->
+        <g class="badge" id="b1"><circle cx="130" cy="200" r="11"/><text x="130" y="204" text-anchor="middle">1</text></g>
+        <g class="badge" id="b2"><circle cx="130" cy="350" r="11"/><text x="130" y="354" text-anchor="middle">2</text></g>
+        <g class="badge" id="b3"><circle cx="394" cy="190" r="11"/><text x="394" y="194" text-anchor="middle">3</text></g>
+        <g class="badge" id="b4"><circle cx="687" cy="290" r="11"/><text x="687" y="294" text-anchor="middle">4</text></g>
+      </svg>
+      <div id="edgetip" role="tooltip" aria-hidden="true"></div>
+
+      <div class="legend">
+        <span><i class="sw do"></i> Conversation DO</span>
+        <span><i class="sw mem"></i> MemoryDO (writer)</span>
+        <span><i class="sw async"></i> Async pipeline</span>
+        <span><i class="sw store"></i> Neon</span>
+        <span><i class="sw ext"></i> External (model)</span>
+        <span>— solid: RPC / sync &nbsp; ⋯ dashed: poll / async mirror</span>
+      </div>
+
+      <div class="panels">
+        <div id="flowcap">
+          <div class="fname">Path</div>
+          <div class="none" id="f-none">Pick a “flow” above to watch each hop light up through the system. Or click any node to read its role.</div>
+          <ol id="f-steps" style="display:none"></ol>
+        </div>
+        <div id="detail">
+          <h3 id="d-title">Click a node</h3>
+          <div class="meta" id="d-meta">detail</div>
+          <p id="d-body">Every box is clickable. MemoryDO (orange) is the focal point — the single writer of the shared brain.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- ════════ MEMORY TIERS ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">§2 · memory model</div>
+  <h2>Six memory tiers, two ownership groups<span class="vn">Per-conversation state (owned by the chat DO) vs. shared long-term memory (owned by MemoryDO, read through the snapshot).</span></h2>
+
+  <div class="grid col2" style="margin-top:18px">
+    <div class="card reveal" style="border-color:color-mix(in srgb,var(--teal) 40%,var(--line))">
+      <span class="tag" style="color:var(--teal)">OWNED BY CHAT DO · per surface</span>
+      <h4>Buffer + live affect</h4>
+      <p><strong>Working buffer</strong> — ~20 raw turns (<code>BUFFER_TURNS=20</code>) in the chat DO's own SQLite.</p>
+      <p><strong>Live affective</strong> — current mood/energy, a per-surface state, <em>not</em> promoted to MemoryDO unless extraction distills it.</p>
+    </div>
+    <div class="card reveal" style="border-color:color-mix(in srgb,var(--clay) 40%,var(--line))">
+      <span class="tag" style="color:var(--clay)">OWNED BY MEMORYDO · shared</span>
+      <h4>Core · typed facts · episodic · temporal</h4>
+      <p><strong>Core identity</strong> + <strong>typed authoritative facts</strong> (name, pronouns, relationship, consent) — read from the snapshot at recall, rendered into <code>&lt;turn_context&gt;</code>, NOT into the prefix cache.</p>
+      <p><strong>Episodic/semantic</strong> + <strong>temporal validity</strong> — events and soft-facts as short sentences, with <code>valid_from/until/superseded_by</code>.</p>
+    </div>
+  </div>
+
+  <div class="callout note reveal">
+    <span class="ctag">Typed facts — why they're separate</span>
+    <p>Anything where being wrong instantly breaks trust (name, pronouns…) lives in <code>user_facts</code> with schema constraints and <strong>deterministic supersession</strong>. The LLM may only <em>propose</em> via <code>propose_fact_change</code>; the rule engine running <strong>inside</strong> MemoryDO's <code>applyMemoryOps</code> decides accept/reject — never a silent overwrite. Soft/episodic memory keeps the Mem0-style ADD/UPDATE/DELETE/NOOP flow but no longer governs these fields.</p>
+  </div>
+
+  <h3>Cap when injecting into the prompt</h3>
+  <p>Each turn, typed facts are capped at <code>FACTS_INJECT_CAP=32</code> (singleton-first), and episodic recall keeps at most <strong>6</strong> hits. The chat DO's repo-meta copy has been deleted — there's one source left: the snapshot.</p>
+</section>
+</div>
+
+<!-- ════════ HOT PATH ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">§3 + §8 · hot-path turn</div>
+  <h2>Where one chat turn travels<span class="vn">The real function names ride along each step — this is as-built, not a description.</span></h2>
+
+  <div class="steps">
+    <div class="step reveal"><h4>Accept &amp; persist user msg</h4><p>The Worker has passed auth/age/rate-limit/safety. MainChatDO immediately writes the user row (<code>status="complete"</code>) + an assistant placeholder (<code>status="streaming"</code>), then <span class="fn">recomputeActiveTimeline()</span>. Persist-on-accept = no lost message even if the stream is killed mid-flight.</p></div>
+    <div class="step reveal"><h4>ensureMemFresh → poll version</h4><p><span class="fn">ensureFreshOrHydrate()</span> calls <code>getVersion()</code>; if it differs from the cached <code>memVersion</code> it pulls a delta <code>getSnapshot({sinceVersion})</code> and applies rows + tombstones. <strong>No</strong> MemoryDO RPC on a version hit.</p></div>
+    <div class="step reveal"><h4>Embed query + blended-rank recall</h4><p><span class="fn">embedQuery()</span> via OpenRouter bge-m3 (3s timeout). Then <span class="fn">rankEpisodic()</span> brute-forces right in the isolate over the hydrated snapshot. Score = <code>1·cos + 0.3·recency + 0.2·imp</code>; take top-12, keep ≤6 above floor 0.15, with a diversity skip (cos&gt;0.95). <em>FTS5 keyword union + L2 pgvector fallback are design (MD §8), not yet shipped in code.</em></p></div>
+    <div class="step reveal"><h4>Assemble prompt (prefix cache)</h4><p>The static prefix (System + Persona + exemplars) is cached; everything memory-derived renders into a single <code>&lt;turn_context&gt;</code> message inserted before the user turn — generation-time only, never persisted.</p></div>
+    <div class="step reveal"><h4>Stream + safety OUTPUT rescan</h4><p><span class="fn">streamText()</span> to the model per tier. <code>createSafetyRail()</code> scans each chunk with the same classifier; a crisis flag → swap template. Chunks buffer in RAM + flush to SQLite every <code>FLUSH_CHARS=120</code> (hibernation-safe).</p></div>
+    <div class="step reveal"><h4>Finalize + tag freshness</h4><p><span class="fn">finalizeAssistant(…, "complete")</span> + <span class="fn">persistFreshnessTags()</span>. Each turn carries <code>memory_snapshot_version</code>, <code>loaded_at</code>, <code>freshness_status</code>, <code>degraded_reason</code>, and provenance <code>surfaced_memory[]</code> + <code>retrieval_trace_id</code>.</p></div>
+    <div class="step reveal"><h4>Async-write Neon + arm extraction alarm</h4><p><span class="fn">enqueueTurnMirror()</span> durably writes to <code>mirror_outbox</code> (drained async). <span class="fn">armExtractionAlarm()</span> sets an idle alarm <code>EXTRACTION_IDLE_MS=12 min</code>. The DO hibernates when idle.</p></div>
+  </div>
+
+  <div class="callout note reveal">
+    <span class="ctag">Why brute-force in the DO instead of pgvector</span>
+    <p>A user's 1:1 corpus is small (hundreds → low-thousands after decay/prune). Brute-force over unit-normalized vectors → dot-product = cosine, computed in the same loop that already touches every vector. It drops both per-turn pgvector-HNSW <em>and</em> per-turn RPC to MemoryDO. The snapshot's cap-N comes from the §13 benchmark (1k/3k/5k/10k vectors in a real isolate), not a guessed number.</p>
+  </div>
+</section>
+</div>
+
+<!-- ════════ FRESHNESS ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">§2.1 · snapshot freshness</div>
+  <h2>Fresh · stale · degraded<span class="vn">Deliberate bounded-staleness, not a “guaranteed ≤1-turn lag”.</span></h2>
+
+  <div class="fig reveal">
+    <svg viewBox="0 0 900 230" role="img" aria-label="Freshness state machine">
+      <defs><marker id="far" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+      <!-- start -->
+      <rect class="fnode" x="24" y="92" width="150" height="46" rx="9"/>
+      <text class="ft" x="99" y="112" text-anchor="middle">turn starts</text>
+      <text class="fm" x="99" y="128" text-anchor="middle">getVersion()</text>
+      <path class="fe" d="M174,115 L236,115"/>
+      <!-- decision -->
+      <rect class="fnode" x="236" y="86" width="160" height="58" rx="9"/>
+      <text class="ft" x="316" y="108" text-anchor="middle">poll confirmed?</text>
+      <text class="fm" x="316" y="126" text-anchor="middle">version == cache?</text>
+      <!-- fresh -->
+      <path class="fe" d="M396,104 C470,80 500,70 560,70"/>
+      <rect class="fnode on" x="560" y="44" width="150" height="52" rx="9"/>
+      <text class="ft" x="635" y="66" text-anchor="middle">FRESH</text>
+      <text class="fm" x="635" y="84" text-anchor="middle">confirmed · any age</text>
+      <!-- stale -->
+      <path class="fe" d="M396,124 L560,128"/>
+      <rect class="fnode" x="560" y="104" width="150" height="52" rx="9" style="stroke:var(--gold);fill:var(--gold-soft)"/>
+      <text class="ft" x="635" y="126" text-anchor="middle">STALE</text>
+      <text class="fm" x="635" y="144" text-anchor="middle">cache &lt; 15 min</text>
+      <!-- degraded -->
+      <path class="fe" d="M396,138 C470,180 500,190 560,190"/>
+      <rect class="fnode" x="560" y="166" width="150" height="50" rx="9" style="stroke:var(--clay);fill:var(--clay-soft)"/>
+      <text class="ft" x="635" y="188" text-anchor="middle">DEGRADED</text>
+      <text class="fm" x="635" y="206" text-anchor="middle">no cache / past ceiling</text>
+      <!-- notes -->
+      <text class="fm" x="740" y="68">→ use snapshot</text>
+      <text class="fm" x="740" y="132">→ serve, flagged</text>
+      <text class="fm" x="740" y="192">→ identity-only / block</text>
+    </svg>
+    <div class="figcap">A turn that can't confirm the version but still has a cache within <code>MAX_STALE_SERVE_AGE_MS=900000</code> (15 min, a fail-open fuse) → serves the cache, flagged <code>stale</code>. No cache or past the ceiling → <code>degraded</code>.</div>
+  </div>
+
+  <div class="grid col3">
+    <div class="card reveal"><span class="tag muted">degraded_reason</span><h4 style="font-size:14px">5 reasons</h4><p><code>version_poll_failed</code> · <code>snapshot_fetch_failed</code> · <code>memory_overloaded</code> · <code>snapshot_too_old</code> · <code>no_snapshot</code></p></div>
+    <div class="card reveal"><span class="tag muted">no inline-retry</span><h4 style="font-size:14px">overload → recreate stub</h4><p>On <code>.overloaded</code>, recreate the stub on the next call and requeue on the write-path — never retry in place.</p></div>
+    <div class="card reveal"><span class="tag muted">persona watermark</span><h4 style="font-size:14px">persona_mem_version</h4><p>The poll also gates freshness of MainChatDO's <em>frozen-field</em> persona (name/stats/archetype/locale). A fresh poll whose version differs → re-hydrate persona from Neon before assembly.</p></div>
+  </div>
+</section>
+</div>
+
+<!-- ════════ BRANCHING + RETRACT ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">§6 + §7.1 · branch-safe memory</div>
+  <h2>Branching is MAIN-only — and retractable<span class="vn">Edit/retry/regenerate create sibling branches (nothing destroyed). Switching away from a promoted branch ⇒ UN-remember it.</span></h2>
+
+  <div class="fig reveal">
+    <svg viewBox="0 0 920 200" role="img" aria-label="Branch DAG diagram">
+      <rect class="fnode" x="20" y="78" width="120" height="44" rx="9"/><text class="ft" x="80" y="104" text-anchor="middle">A · user</text>
+      <path class="fe" d="M140,100 L188,100"/>
+      <rect class="fnode" x="188" y="78" width="130" height="44" rx="9"/><text class="ft" x="253" y="104" text-anchor="middle">B · assistant</text>
+      <path class="fe" d="M318,100 L366,100"/>
+      <rect class="fnode" x="366" y="78" width="120" height="44" rx="9"/><text class="ft" x="426" y="104" text-anchor="middle">C · user</text>
+      <!-- branch -->
+      <path class="fe" d="M486,92 C540,70 560,46 612,46"/>
+      <rect class="fnode" x="612" y="22" width="150" height="46" rx="9" style="opacity:.5"/><text class="ft" x="687" y="44" text-anchor="middle">D1 (abandoned)</text><text class="fm" x="687" y="60" text-anchor="middle">retractable memories</text>
+      <path class="fe warnpath" d="M486,108 C540,132 560,150 612,150"/>
+      <rect class="fnode on" x="612" y="128" width="150" height="46" rx="9"/><text class="ft" x="687" y="150" text-anchor="middle">D2 · regenerated</text><text class="fm" x="687" y="166" text-anchor="middle">active_child</text>
+      <text class="fm" x="792" y="150">← active_timeline</text>
+      <text class="fm" x="792" y="166">= [A,B,C,D2]</text>
+    </svg>
+    <div class="figcap">Enforced as <strong>schema + API</strong>, not policy: branching columns must be NULL when <code>kind != 'main'</code> (DB CHECK on <code>is_main</code>); SessionDO append APIs reject edit/regenerate/switchBranch.</div>
+  </div>
+
+  <h3>Retraction mechanism (wire-branch-retraction)</h3>
+  <p>On every lineage bump, in the same DO transaction it checks whether <code>last_promoted_tip</code> is still on the active chain (membership over <code>cold_lineage_ids ∪ active_timeline</code>). Tip still there → nothing happens (the common case). Tip abandoned → a durable <code>retract_pending = {upToVersion}</code> commits (monotonic-max merge) and drains async to <span class="fn">retractMainMemories({upToLineageVersion})</span> — tombstoning every main-sourced episodic at-or-below the bound, mirrored as DELETE via the outbox.</p>
+  <div class="callout warn reveal">
+    <span class="ctag">Two-sided ordering fence</span>
+    <p>The promotion alarm does <strong>not</strong> extract while an intent pends (stale rows must not be decide-phase neighbors); and <code>promoteActiveLineage</code> re-checks the lineage version + flag <em>after</em> the extractor's LLM await, aborting before apply if a fork interleaved. Accepted loss: a contaminating fork wipes the whole main episodic coverage and re-derives only the materialized window.</p>
+  </div>
+
+  <h3>Read-after-write: MainChatDO is read-authority for the active head</h3>
+  <p><code>chat.listMessages</code>/<code>listBranches</code> resolve the active head + recent window through MainChatDO, and page older (already-synced) history from Neon. When a Neon page straddles the tip, MainChatDO <strong>merges</strong> its un-synced pending turns on top — never exposing a gap. The high-water mark reuses existing schema: <code>{lastMessageId (UUIDv7), activeLineageVersion}</code>, no new counter.</p>
+</section>
+</div>
+
+<!-- ════════ WRITE-BACK ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">§9.1 · async write path</div>
+  <h2>Two write paths into the brain<span class="vn">Main is inline-debounced and delta-only; a session is close → Queue → worker → one idempotent transaction.</span></h2>
+
+  <div class="grid col2" style="margin-top:18px">
+    <div class="card reveal">
+      <span class="tag" style="color:var(--teal)">(a) MAIN · inline</span>
+      <h4>Promote active lineage</h4>
+      <p>After ~12 min idle, MainChatDO's alarm rolls the active lineage into <strong>one</strong> extraction. The transcript is a <em>delta</em>: only entries after <code>last_promoted_tip</code> (defeats the “memory duplication faucet”). It runs Mem0 to decide add/update/delete/noop, dedups at cosine ≥0.93 + collapses ADD↔ADD within the batch, then <code>MemoryDO.applyMemoryOps(...)</code>. The prompt emits canonical English regardless of transcript language.</p>
+    </div>
+    <div class="card reveal">
+      <span class="tag" style="color:var(--olive)">(b) SESSION · via Queue</span>
+      <h4>close → extraction worker</h4>
+      <p>SessionDO <code>status='closed'</code> → enqueue <code>session.closed {session_id, user_id, extraction_version, correlation_id}</code>. The worker calls <code>getRawTranscript</code>, <code>semanticTopKBatch</code> (NEIGHBOR_K=5), one add/update/delete decision per session, then <code>applyMemoryOps</code>. Before ack it also repairs the Neon <code>conversations → status='closed'</code> row (idempotent, status-guarded).</p>
+    </div>
+  </div>
+
+  <h3>applyMemoryOps — one transaction <span class="muted" style="font-weight:400">memory/memory-do.ts</span></h3>
+  <div class="fig reveal">
+    <svg viewBox="0 0 980 132" role="img" aria-label="applyMemoryOps transaction structure">
+      <rect x="14" y="20" width="952" height="96" rx="10" style="fill:var(--clay-soft);stroke:var(--clay);stroke-width:1.5"/>
+      <text class="fm" x="30" y="40" style="fill:var(--clay)">ctx.storage.transactionSync()  — no external I/O in txn · ack Queue ONLY after commit</text>
+      <g>
+        <rect class="fnode" x="30" y="52" width="168" height="46" rx="8"/><text class="fm" x="114" y="74" text-anchor="middle">INSERT processed_sessions</text><text class="fm" x="114" y="90" text-anchor="middle">ON CONFLICT DO NOTHING</text>
+        <path class="fe" d="M198,75 L226,75"/>
+        <rect class="fnode" x="226" y="52" width="156" height="46" rx="8"/><text class="fm" x="304" y="74" text-anchor="middle">dedup_hash floor</text><text class="fm" x="304" y="90" text-anchor="middle">skip if it hits a live row</text>
+        <path class="fe" d="M382,75 L410,75"/>
+        <rect class="fnode" x="410" y="52" width="170" height="46" rx="8"/><text class="fm" x="495" y="74" text-anchor="middle">apply ADD/UPDATE/DELETE</text><text class="fm" x="495" y="90" text-anchor="middle">+ typed-fact supersession</text>
+        <path class="fe" d="M580,75 L608,75"/>
+        <rect class="fnode" x="608" y="52" width="150" height="46" rx="8"/><text class="fm" x="683" y="74" text-anchor="middle">bump memory_version</text>
+        <path class="fe" d="M758,75 L786,75"/>
+        <rect class="fnode on" x="786" y="52" width="166" height="46" rx="8"/><text class="fm" x="869" y="74" text-anchor="middle">INSERT neon_mirror_outbox</text><text class="fm" x="869" y="90" text-anchor="middle">1 row / batch</text>
+      </g>
+    </svg>
+    <div class="figcap">If <code>processed_sessions</code> can't insert (already processed) → return idempotent success, do nothing. Optimistic concurrency: <code>applyMemoryOps(baseVersion, observedTargets, ops)</code> revalidates each target's content-hash; on mismatch → <strong>re-decide</strong> the stale candidate, never a blind overwrite.</div>
+  </div>
+
+  <details class="reveal">
+    <summary>Queue semantics &amp; alarm</summary>
+    <ul>
+      <li><strong>Queue:</strong> <code>SESSION_CLOSED_QUEUE = ghola-session-closed-${stage}</code> (maxRetries=3, batch=10, concurrency=5, retryDelay=30s) → DLQ <code>ghola-session-closed-dlq-${stage}</code> (maxRetries=20, retryDelay=60s, terminal capture back to Neon).</li>
+      <li><strong>Budget:</strong> per-user/day caps on sessions, transcript tokens, candidates, semantic lookups, extract calls. On <code>.overloaded</code> → requeue with backoff, never inline-retry.</li>
+      <li><strong>alarm() is at-least-once, bounded to ~6 retries then stops</strong> — handlers must be idempotent and re-arm themselves. SessionDO &amp; MemoryDO repair missing alarms from durable pending rows at lifecycle/write boundaries.</li>
+      <li><strong>MemoryDO.alarm()</strong> multiplexes: drain outbox → Neon (take-after-confirm) + re-drive deferred extraction; the two jobs are isolated by try/catch and never advance <code>memory_version</code>.</li>
+    </ul>
+  </details>
+</section>
+</div>
+
+<!-- ════════ SLEEP CYCLE ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">§9.2 · nightly sleep-cycle</div>
+  <h2>Nightly sleep (~03:00 local)<span class="vn">An hourly Cron processes the timezone bucket whose local time ≈ 03:00. Three phases: sync reads → LLM/embed async → commit one txn.</span></h2>
+
+  <div class="fig reveal">
+    <svg viewBox="0 0 1080 120" role="img" aria-label="Sleep-cycle pipeline">
+      <defs></defs>
+      <g>
+        <rect class="fnode" x="14" y="38" width="150" height="48" rx="9"/><text class="ft" x="89" y="60" text-anchor="middle">core rewrite</text><text class="fm" x="89" y="76" text-anchor="middle">renderCoreBlock()</text>
+        <path class="fe" d="M164,62 L194,62"/>
+        <rect class="fnode" x="194" y="38" width="148" height="48" rx="9"/><text class="ft" x="268" y="60" text-anchor="middle">daily reflection</text><text class="fm" x="268" y="76" text-anchor="middle">3 insight · imp 7</text>
+        <path class="fe" d="M342,62 L372,62"/>
+        <rect class="fnode" x="372" y="38" width="150" height="48" rx="9"/><text class="ft" x="447" y="60" text-anchor="middle">decay / prune</text><text class="fm" x="447" y="76" text-anchor="middle">imp&lt;3 &amp; &gt;30d</text>
+        <path class="fe" d="M522,62 L552,62"/>
+        <rect class="fnode" x="552" y="38" width="158" height="48" rx="9"/><text class="ft" x="631" y="60" text-anchor="middle">compaction</text><text class="fm" x="631" y="76" text-anchor="middle">exact + ≥0.97 cos</text>
+        <path class="fe" d="M710,62 L740,62"/>
+        <rect class="fnode" x="740" y="38" width="150" height="48" rx="9"/><text class="ft" x="815" y="60" text-anchor="middle">pgvector rebuild</text><text class="fm" x="815" y="76" text-anchor="middle">in Neon</text>
+        <path class="fe" d="M890,62 L920,62"/>
+        <rect class="fnode on" x="920" y="38" width="148" height="48" rx="9"/><text class="ft" x="994" y="60" text-anchor="middle">push snapshot</text><text class="fm" x="994" y="76" text-anchor="middle">+ version bump</text>
+      </g>
+    </svg>
+    <div class="figcap">A 20h window guard prevents double runs. Reflections compact as <strong>their own group</strong> (never cross-collapsed with episodics), retention cap 256. R2 archival of old transcripts is separate, at SessionDO GC (24h delay).</div>
+  </div>
+
+  <p><code>core_memory_blocks.block_text</code> is rewritten only by the nightly job (into MemoryDO, mirrored to Neon), never per-turn → within a day the snapshot's core-identity is stable ⇒ the prompt prefix stays byte-stable. Every chat DO picks up the fresh snapshot on its next <code>getVersion()</code> — no direct push into chat DOs.</p>
+
+  <div class="callout note reveal">
+    <span class="ctag">Bucket-user selection · provision-user-profile-on-signup</span>
+    <p>The Cron selects users by <code>COALESCE(user_profiles.timezone,'UTC')</code> over a LEFT JOIN from recently-active <code>messages</code> — a user with no profile (or NULL tz) is treated as UTC and still consolidated (previously an INNER JOIN dropped profile-less users, disabling the whole cycle). Every signup now auto-provisions <code>user_profiles</code> (Better Auth hook, seeded from <code>request.cf.timezone</code>, refined by the browser's <code>Intl</code> zone); <code>timezone_source</code> protects a <code>manual</code> choice from being clobbered by auto-detection.</p>
+  </div>
+</section>
+</div>
+
+<!-- ════════ DESIGN vs AS-BUILT ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">reconciliation · design ↔ shipped code</div>
+  <h2>Where the doc diverges from as-built<span class="vn">Drawn from reading both the code and the archived asimov changes — so these are real gaps, not guesses.</span></h2>
+
+  <div class="callout warn reveal">
+    <span class="ctag">① Embeddings: doc says “Workers AI”, code runs OpenRouter</span>
+    <p>The §1 diagram (node <code>WAI</code>), §3 and §11 say “embeddings via Workers AI bge-m3”. But the shipped code routes through <strong>OpenRouter</strong> (<code>embedViaOpenRouter</code>, model <code>baai/bge-m3</code>, 1024d) — change <code>route-embeddings-via-openrouter</code>. Reason: Workers AI broke in local dev. Still <code>EMBED_DIM=1024</code>, bge-m3, brute-force as designed — only the provider changed.</p>
+  </div>
+
+  <div class="grid col2">
+    <div class="card reveal">
+      <span class="tag" style="color:var(--clay)">② RPC surface bigger than the doc</span>
+      <h4>5 → 14 methods</h4>
+      <p>The §1 box lists 5 RPCs. As-built MemoryDO has ~14: it adds <code>retrieveForExtraction</code>, <code>retractBranchMemories</code> + <code>retractMainMemories</code>, <code>touchRecalled</code>, <code>checkAndConsumeDailyMessage</code>, <code>checkAndConsumeExtractionBudget</code>, <code>deferExtraction</code>, <code>runSleepCycle</code>, <code>resetUserMemory</code> (dev). MemoryDO took on more coordinator duties (daily cap, extraction budget, deferral ledger).</p>
+    </div>
+    <div class="card reveal">
+      <span class="tag" style="color:var(--clay)">③ applyMemoryOps signature</span>
+      <h4>adds observedTargets + provenance</h4>
+      <p>The doc writes <code>applyMemoryOps(base_memory_version, proposal)</code>. As-built: <code>applyMemoryOps(baseVersion, observedTargets, ops, provenance)</code> — <code>observedTargets</code> carries a content-hash C2 token per id to detect conflicts at the per-op level.</p>
+    </div>
+    <div class="card reveal">
+      <span class="tag" style="color:var(--teal)">④ Reflections as their own tier</span>
+      <h4>importance 7 · cap 256</h4>
+      <p>A reflection (Generative Agents) is a <code>REFLECTION</code> item with fixed importance 7, compacted as its own group, with a retention cap of 256, through the same in-txn dedup_hash floor. A reflection derived from a retracted episodic survives (F-DERIVED, still open).</p>
+    </div>
+    <div class="card reveal">
+      <span class="tag" style="color:var(--teal)">⑤ Three cosine thresholds, three jobs</span>
+      <h4>0.93 / 0.95 / 0.97</h4>
+      <p>Write-gate dedup <strong>≥0.93</strong> (at extract). Recall diversity skip <strong>&gt;0.95</strong> (at inject, no backfill). At-rest compaction <strong>≥0.97</strong> (tighter than the write gate because permanent deletion must not destroy distinct memories).</p>
+    </div>
+    <div class="card reveal">
+      <span class="tag" style="color:var(--clay)">⑥ Recall augments not shipped</span>
+      <h4>FTS5 keyword union · L2 pgvector fallback</h4>
+      <p>MD §8 describes both as real: FTS5 rescues rare tokens (proper nouns, a pet), the L2 fallback hits Neon async when the best in-snapshot score is below floor. A code comment in <code>memory-snapshot-client.ts</code> spells it out — <em>"a future FTS5 keyword union would…"</em> — no implementation, no call site. The hot path today runs pure blended-rank + diversity skip; the recall-hole only waits for the sleep-cycle to patch it.</p>
+    </div>
+  </div>
+  <p class="muted" style="font-size:13px;margin-top:16px">The rest of the doc matches the code well: <code>BUFFER_TURNS=20</code>, <code>FACTS_INJECT_CAP=32</code>, ~12 min idle, <code>MAX_STALE_SERVE_AGE_MS=15 min</code>, queue names, persist-on-accept, branch-main-only CHECK, outbox/processed_sessions idempotency — all as-built exactly as §1–§14.</p>
+</section>
+</div>
+
+<!-- ════════ CONSTANTS ════════ -->
+<div class="wrap">
+<section>
+  <div class="eyebrow">quick reference</div>
+  <h2>Constants &amp; real names<span class="vn">Pulled from code — use when cross-reading the implementation.</span></h2>
+  <div class="tbl-wrap reveal">
+    <table>
+      <thead><tr><th>Constant / name</th><th>Value</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td><code>EMBED_DIM</code></td><td>1024 (bge-m3, OpenRouter)</td><td>memory/memory-do.ts · embedding.ts</td></tr>
+        <tr><td><code>BUFFER_TURNS</code></td><td>20 local buffer turns</td><td>chat/services/branching.ts</td></tr>
+        <tr><td><code>FACTS_INJECT_CAP</code></td><td>32 typed facts / turn</td><td>chat/services/episodic-recall.ts</td></tr>
+        <tr><td>blended weights</td><td>sim 1 · recency 0.3 · imp 0.2 · halflife 14d · floor 0.15 · k 6</td><td>packages/api/src/memory/retrieval.ts</td></tr>
+        <tr><td>diversity skip</td><td>cosine &gt; 0.95</td><td>packages/api/src/memory/retrieval.ts</td></tr>
+        <tr><td><code>FLUSH_CHARS</code></td><td>120 (flush stream → SQLite)</td><td>chat/services/generation.ts</td></tr>
+        <tr><td><code>EXTRACTION_IDLE_MS</code></td><td>12 min (debounce promote)</td><td>chat/services/main-promotion.ts</td></tr>
+        <tr><td><code>MAX_STALE_SERVE_AGE_MS</code></td><td>900000 (15 min, fail-open)</td><td>memory/client/memory-snapshot-client.ts</td></tr>
+        <tr><td><code>DRAIN_BACKOFF_MS</code></td><td>30s · schedule delay 1s</td><td>memory/services/drain.ts · chat/services/mirror-drain.ts</td></tr>
+        <tr><td>NEIGHBOR_K (write-back)</td><td>5 (semanticTopKBatch)</td><td>memory/writeback-extractor.ts</td></tr>
+        <tr><td>dedup cosine (3 thresholds)</td><td>write 0.93 · diversity 0.95 · compaction 0.97</td><td>pack.ts · retrieval.ts · compaction.ts</td></tr>
+        <tr><td>SESSION_CLOSED_QUEUE</td><td><code>ghola-session-closed-${stage}</code> · maxRetries 3</td><td>packages/infra/alchemy.run.ts</td></tr>
+        <tr><td>SESSION_CLOSED_DLQ</td><td><code>ghola-session-closed-dlq-${stage}</code> · maxRetries 20</td><td>packages/infra/alchemy.run.ts</td></tr>
+        <tr><td>sleep window guard</td><td>20h · bucket local ≈ 03:00</td><td>memory/services/consolidation.ts · memory/handlers/sleep-cycle.ts</td></tr>
+        <tr><td>reflection</td><td>limit 3/night · importance 7 · retention 256</td><td>memory/sleep-reflect.ts · memory/services/consolidation.ts</td></tr>
+        <tr><td>episodic prune</td><td>imp&lt;3 &amp; age&gt;30d &amp; idle&gt;30d · 50/cycle</td><td>memory/services/consolidation.ts</td></tr>
+        <tr><td>session GC</td><td>24h after archived/abandoned → R2</td><td>chat/services/session-lifecycle.ts</td></tr>
+        <tr><td>model default</td><td>gemini-2.5-flash (gen) · Gemini temp-0 (extract/reflect)</td><td>packages/infra/alchemy.run.ts</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</div>
+
+<footer>
+  Ghola · docs/design/chat-memory.md (§1–§14) reconciled against apps/server/src/{memory,chat} + packages/{api,infra} + 67 archived asimov changes ·
+  single-file, zero-dependency, offline-safe.
+</footer>
+
+<script>
+const NODES = {
+  client:    { t:"Client · useChat", m:"edge · SSE resume", b:"AI-SDK v6 <code>useChat</code> with <code>resume:true</code>. Sends <code>clientId</code> (ULID) as the idempotency key. On reconnect, edge routing returns to the owning DO to replay chunks from SQLite." },
+  worker:    { t:"Worker · Hono", m:"/chat gate", b:"Auth · age 18+ · rate-limit · <b>safety INPUT scan</b> (keyword + deterministic classifier). Routes to MainChatDO via <code>getByName(\"${uid}:main\")</code> or SessionDO via <code>getByName(sessionId)</code> AFTER verifying ownership." },
+  mainchat:  { t:"MainChatDO", m:"DO · per user · perpetual", b:"The perpetual main relationship thread, with branching. Owns: ~20-turn buffer, branching DAG + <code>active_timeline</code> (O(1) reload), live mood, in-flight stream buffer, and a <b>read-only snapshot</b> of the brain (does NOT own memory). Read-authority for the active head." },
+  session:   { t:"SessionDO", m:"DO · per session · linear", b:"One per auxiliary session (pomodoro; journal/travel/topic reserved). Linear — no branching. Owns its lifecycle FSM + own <code>alarm()</code>, raw transcript (~30d→GC), and its own read-only snapshot. Append APIs reject edit/regenerate/switchBranch." },
+  memory:    { t:"MemoryDO — single writer", m:"DO · control plane", b:"The <b>single writer</b> of the shared brain: core-identity, typed facts, episodic vectors, <code>memory_version</code>, provenance, <code>processed_sessions</code>, <code>neon_mirror_outbox</code>. Also holds the daily-message cap + gacha lock + extraction budget + deferral ledger (surviving per-session GC). 14 RPCs; <code>alarm()</code> drains the outbox + re-drives. Chat DOs only touch it via a <code>getVersion()</code> poll + <code>getSnapshot()</code> on-miss — NO RPC per turn." },
+  queue:     { t:"session.closed Queue", m:"Cloudflare Queue + DLQ", b:"<code>ghola-session-closed-${stage}</code> (maxRetries=3, batch=10, concurrency=5) → DLQ <code>ghola-session-closed-dlq-${stage}</code> (maxRetries=20). Replaces the old <code>EXTRACT_QUEUE</code>. Per-message <code>ack()</code> only after commit." },
+  worker2:   { t:"Extraction worker", m:"queue consumer", b:"<code>getRawTranscript</code> (SessionDO RPC) → embed candidates (OpenRouter) → <code>semanticTopKBatch</code> (k=5) → one add/update/delete decision per session → <code>applyMemoryOps</code>. Before ack it also repairs the Neon <code>conversations → 'closed'</code> row (idempotent). Idempotent on <code>(session_id, extraction_version)</code>." },
+  cron:      { t:"Sleep-cycle Cron", m:"hourly · ~03:00 local", b:"Selects the timezone bucket via <code>COALESCE(user_profiles.timezone,'UTC')</code>. Three phases: sync reads → reflect+embed async (outside txn) → commit one txn (core rewrite, prune, compaction, version bump + 1 outbox row). 20h window guard." },
+  neon:      { t:"Neon (Postgres)", m:"source of truth + async sink", b:"Holds the <code>messages</code> DAG, <code>user_facts</code>, <code>core_memory_blocks</code>, <code>extracted_facts</code> + pgvector. pgvector is used only by the nightly job. MemoryDO async-mirrors here via the outbox; chat DOs <b>never</b> touch Neon on the hot path." },
+  aigw:      { t:"AI Gateway → model", m:"per-turn generation", b:"AI Gateway sits in front of the model (default <code>gemini-2.5-flash</code>, varies by entitlement tier). Free → Flash-Lite; frontier is gated + capped per plan. Streams tokens back to the DO." },
+  openrouter:{ t:"OpenRouter · bge-m3", m:"embeddings (as-built)", b:"⚠ The design doc says <b>Workers AI</b>; the shipped code routes embeddings through <b>OpenRouter</b> (<code>baai/bge-m3</code>, 1024d) because Workers AI broke in local dev. Used for both query embed (read) and candidate embed (write)." },
+};
+
+const FLOWS = {
+  hot: {
+    name:"Chat turn (hot path)",
+    edges:["e-cw","e-wm","e-mm","e-membed","e-mstream"],
+    nodes:["client","worker","mainchat","memory","openrouter","aigw"],
+    steps:["<code>POST /chat</code> — auth · age · rate-limit · safety INPUT scan","Route → MainChatDO, persist-on-accept user msg + assistant placeholder","<code>ensureMemFresh()</code> → <code>getVersion()</code>; <code>getSnapshot()</code> only on a version miss","Embed query (OpenRouter) + blended-rank top-6 episodic right in the DO","Stream from AI Gateway · safety OUTPUT rescan · buffer RAM+SQLite","Finalize + tag freshness, async-write Neon, arm 12-min alarm"]
+  },
+  fresh: {
+    name:"Freshness poll",
+    edges:["e-mm"],
+    nodes:["mainchat","memory"],
+    steps:["Before assembly each turn: <code>getVersion()</code> (cheap)","Version == cache → use snapshot, <b>no</b> extra RPC","Version differs → <code>getSnapshot({sinceVersion})</code> apply rows + tombstones","Can't confirm + cache &lt;15min → serve <code>stale</code>; otherwise → <code>degraded</code>"]
+  },
+  session: {
+    name:"Session close → extract",
+    edges:["e-squeue","e-qw2","e-w2s","e-w2embed","e-w2mem","e-memneon"],
+    nodes:["session","queue","worker2","memory","openrouter","neon"],
+    steps:["SessionDO <code>status='closed'</code> → enqueue <code>session.closed</code>","Worker receives it, calls <code>getRawTranscript</code> from SessionDO","Embed candidates + <code>semanticTopKBatch</code> + add/update/delete decision","<code>applyMemoryOps</code>: 1 idempotent txn, bump version, +1 outbox row","Repair Neon <code>conversations→closed</code> then ack the Queue","alarm() drains outbox → mirror Neon (take-after-confirm)"]
+  },
+  promote: {
+    name:"Promote main (inline alarm)",
+    edges:["e-mm","e-memneon"],
+    nodes:["mainchat","memory","neon"],
+    steps:["After ~12 min idle, MainChatDO's alarm fires","Take the <b>delta</b>: entries after <code>last_promoted_tip</code> (defeats the duplication faucet)","Mem0 add/update/delete + dedup ≥0.93 → <code>applyMemoryOps</code>","Bump version → mirror Neon async; advance the promoted tip"]
+  },
+  retract: {
+    name:"Branch retract",
+    edges:["e-mm","e-memneon"],
+    nodes:["mainchat","memory","neon"],
+    steps:["Bump lineage: is the promoted tip still on the active chain?","Yes → no-op. Abandoned → commit durable <code>retract_pending</code>","Drain async → <code>retractMainMemories({upToLineageVersion})</code>","Tombstone main-sourced episodic ≤ bound, mirror DELETE outbox","Re-arm extraction to re-derive the window at the new lineage"]
+  },
+  sleep: {
+    name:"Nightly sleep-cycle",
+    edges:["e-cronmem","e-cronneon","e-neonmem"],
+    nodes:["cron","memory","neon"],
+    steps:["Hourly Cron picks the tz bucket ≈ 03:00 local","Core rewrite · reflection · prune · compaction (≥0.97)","pgvector rebuild in Neon","Push top-N snapshot → MemoryDO + bump <code>memory_version</code>","Chat DOs pick up the fresh snapshot on their next <code>getVersion()</code>"]
+  }
+};
+
+const stage = document.getElementById('stage');
+const nodes = [...document.querySelectorAll('.node')];
+const edges = [...document.querySelectorAll('.edge')];
+const elbls = [...document.querySelectorAll('.elbl')];
+const chips = [...document.querySelectorAll('.chip')];
+const fSteps = document.getElementById('f-steps');
+const fNone  = document.getElementById('f-none');
+const fName  = document.querySelector('#flowcap .fname');
+
+function clearLit(){ edges.forEach(e=>e.classList.remove('lit')); elbls.forEach(l=>l.classList.remove('lit')); nodes.forEach(n=>n.classList.remove('lit')); }
+
+function setFlow(key){
+  chips.forEach(c=>c.classList.toggle('on', c.dataset.flow===key));
+  clearLit();
+  if(key==='all'){ stage.classList.remove('flowing','show-badges'); fNone.style.display=''; fSteps.style.display='none'; fName.textContent='Path'; return; }
+  const f=FLOWS[key];
+  stage.classList.add('flowing');
+  stage.classList.toggle('show-badges', key==='hot');
+  f.edges.forEach(id=>document.getElementById(id)?.classList.add('lit'));
+  elbls.forEach(l=>{ if(f.edges.includes(l.dataset.e)) l.classList.add('lit'); });
+  f.nodes.forEach(k=>document.querySelector(`.node[data-k="${k}"]`)?.classList.add('lit'));
+  fName.textContent=f.name;
+  fNone.style.display='none'; fSteps.style.display='';
+  fSteps.innerHTML=f.steps.map(s=>`<li>${s}</li>`).join('');
+}
+chips.forEach(c=>c.addEventListener('click', ()=>setFlow(c.dataset.flow)));
+
+// edge hover tooltip — wide invisible .hit paths + a custom positioned tip
+// (reliable on thin edges, opaque, always drawn above nodes, clamped inside the stage)
+const edgetip = document.getElementById('edgetip');
+function placeTip(e){
+  const r = stage.getBoundingClientRect();
+  const pad = 14, tw = edgetip.offsetWidth, th = edgetip.offsetHeight;
+  let x = e.clientX - r.left + pad, y = e.clientY - r.top + pad;
+  if (x + tw > r.width)  x = e.clientX - r.left - tw - pad;
+  if (y + th > r.height) y = e.clientY - r.top - th - pad;
+  edgetip.style.left = Math.max(4, x) + 'px';
+  edgetip.style.top  = Math.max(4, y) + 'px';
+}
+document.querySelectorAll('.hit').forEach(h=>{
+  h.addEventListener('mouseenter', e=>{ edgetip.textContent = h.dataset.tip; edgetip.classList.add('on'); edgetip.setAttribute('aria-hidden','false'); placeTip(e); });
+  h.addEventListener('mousemove', placeTip);
+  h.addEventListener('mouseleave', ()=>{ edgetip.classList.remove('on'); edgetip.setAttribute('aria-hidden','true'); });
+});
+
+nodes.forEach(n=>n.addEventListener('click', ()=>{
+  nodes.forEach(x=>x.classList.remove('sel'));
+  n.classList.add('sel');
+  const d=NODES[n.dataset.k]; if(!d) return;
+  document.getElementById('d-title').textContent=d.t;
+  document.getElementById('d-meta').textContent=d.m;
+  document.getElementById('d-body').innerHTML=d.b;
+}));
+
+// theme
+document.getElementById('themeToggle').addEventListener('click', ()=>{
+  const dark=!document.documentElement.classList.contains('dark');
+  document.documentElement.classList.toggle('dark', dark);
+  localStorage.setItem('theme', dark?'dark':'light');
+});
+
+// reveal on scroll
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rev=[...document.querySelectorAll('.reveal')];
+if(reduce){ rev.forEach(el=>el.classList.add('in')); }
+else {
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.15});
+  rev.forEach(el=>io.observe(el));
+}
+</script>
+</body>
+</html>

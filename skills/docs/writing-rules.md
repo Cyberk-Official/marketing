@@ -1,17 +1,19 @@
 ---
 type: doc
 name: writing-rules
-description: "Luật viết mọi nội dung marketing Cyberk — website, tài liệu, social, kịch bản. Chống giọng AI (AI slop)."
+description: "Luật viết mọi nội dung Cyberk — marketing và tài liệu nội bộ. Chống giọng AI (AI slop)."
 tags: [marketing, voice, writing, quality-control, cyberk]
-created: 2026-09-22
+created-date: 2026-09-22
+updated-date: 2026-12-08
+author: anderson
 audience: Người viết + AI
 ---
 
-# Luật Viết Content Cyberk
+# Luật Viết Cyberk
 
-> Dùng cho **cả người và AI**. Khi nhờ AI viết bất cứ nội dung marketing nào, dán file này vào trước.
+> Dùng cho **cả người và AI**. Đọc file này trước khi viết bất kỳ nội dung nào cho người đọc.
 >
-> Áp dụng cho: website, tài liệu, social, email, kịch bản video, proposal.
+> Áp dụng cho: website, social, email, kịch bản video, proposal, **và tài liệu nội bộ** (IP trong `changes/`, handbook, BRD, báo cáo).
 
 ---
 
@@ -55,7 +57,7 @@ Cùng một tinh thần, khác độ thân mật.
 
 ---
 
-# 4. Chín dấu hiệu giọng AI
+# 4. Các dấu hiệu giọng AI
 
 Mỗi dấu hiệu kèm một cặp sai/đúng. Các ví dụ ✅ đều lấy từ file thật trong repo.
 
@@ -153,7 +155,40 @@ Dùng bold fragment mở đầu đoạn như mini-header để tạo nhịp gi�
 
 ---
 
-### 4.11 Ca đã bắt được
+### 4.11 Dịch ngầm tiếng Anh công sở & giọng công văn
+
+| | |
+|---|---|
+| ❌ | *"đồng bộ hoàn toàn các điểm chạm"* · *"hạ tầng Testcase"* · *"cổng chặn cứng"* · *"phản kháng ngầm"* · *"tạo độ dính vận hành"* · *"quán triệt nguyên tắc"* |
+| ✅ | *"sửa hết các chỗ lệch giữa hai file"* · *"tạo tab Testcase"* · *"PO trả task về Doing"* · *"dev ngại làm"* |
+
+Máy thường nghĩ bằng cụm tiếng Anh quản trị (*touchpoints, infrastructure, hard gate, silent resistance, operational stickiness*) rồi dịch từng chữ sang tiếng Việt. Nếu lúc ngồi nói với đồng nghiệp bạn không bao giờ dùng cụm đó, đừng đưa vào tài liệu.
+
+---
+
+### 4.12 Lặp cùng một ý qua nhiều mục & chép lại tài liệu khác
+
+| | |
+|---|---|
+| ❌ | Nhắc lại cùng một việc (*"làm tài liệu trước rồi mới tạo testcase"*, *"PO đẩy task về Doing"*) ở cả Mục tiêu, Lý do, Phạm vi và Risks; hoặc tóm tắt lại nội dung của handbook vào phần Lý do của một IP. |
+| ✅ | Mỗi ý chỉ viết đúng một lần ở mục thuộc về nó. Việc đã giải thích ở file khác thì chỉ trỏ link sang đó. |
+
+AI hay phòng thủ bằng độ dài: sợ viết ngắn bị cho là thiếu ý nên kéo phồng văn bản bằng cách nhắc lại. Lặp ý không tăng thông tin — nó chỉ làm người đọc mệt hơn.
+
+---
+
+### 4.13 Bịa số tròn và nói chung chung khi thiếu hiện trạng thật
+
+| | |
+|---|---|
+| ❌ | Viết KR toàn *"100% · 100% · ≥ 95%"* khi chưa kiểm kê hiện có bao nhiêu dự án, dự án nào đang vướng gì; viết lý do chung chung đến mức dán sang công ty khác vẫn vừa. |
+| ✅ | Thiếu dữ liệu thật thì hỏi người giao việc hoặc ghi rõ bước cần kiểm kê (ví dụ: *"Kiểm kê xong các dự án đang chạy; mỗi dự án trong phạm vi đều có..."*). |
+
+Khi không có số liệu hay tên việc thật, máy tự lấp chỗ trống bằng khẩu hiệu và số tròn đẹp. Một tài liệu nội bộ không gắn với dự án, tên người, hay lỗi thật thì chưa sẵn sàng để viết.
+
+---
+
+### 4.14 Ca đã bắt được
 
 Ghi lại ca thật theo §11. Mỗi dòng là một câu đã bị sửa, không phải ví dụ giả định.
 
@@ -165,8 +200,29 @@ Ghi lại ca thật theo §11. Mỗi dòng là một câu đã bị sửa, khôn
 | 2026-09-22 | *"Production-grade products for founders — designed, built and shipped in 30 days."* | *"Chạy được từ 0 tới 100.000 người dùng mà không phải sửa kiến trúc."* | 4.3 + 4.4 | `homepage.md` (bản nháp) |
 | 2026-09-22 | *"Trang cũ cần một người dàn trang. Trang mới cần một người chọn và trưng đồ."* | *"Phần lớn công sức chuyển từ việc sắp chữ sang việc chọn ảnh và xử lý ảnh."* | 4.8 | `home-page-changes.md` |
 | 2026-09-30 | ***Hai luật cân bằng nhau.** Một robot nhận một mệnh lệnh được đưa ra hờ hững...* | *Khi hai luật kéo về hai phía với lực ngang nhau, robot đi vòng quanh mục tiêu: không hoàn thành việc, cũng không bỏ cuộc.* | 4.10 | `asimov-laws-whitepaper.md` |
+| 2026-12-08 | *"Đối chiếu chéo và đồng bộ hoàn toàn các điểm chạm với..."* | *"sửa hết các chỗ lệch với `dev-routine`, `po-internal-daily` và `qa-bugs-logs`"* | 4.6 + 4.11 | `changes/improvement/IP-043-doing.md` |
+| 2026-12-08 | *"**Chuẩn bị hạ tầng Testcase...** / **cổng chặn cứng** / **phản kháng ngầm**"* (5–6 bullet liên tiếp mở bằng bold + lặp ý 4 lần + KR toàn 100%, ≥ 95%) | Bỏ mini-header in đậm, bỏ mục lặp, thay bằng câu thường ngắn gọn đúng hiện trạng | 4.10 + 4.11 + 4.12 + 4.13 | `changes/improvement/IP-043-doing.md` |
+| 2026-12-08 | *"chưa tạo được độ dính vận hành"* · *"giải quyết triệt để"* · *"tạo gánh nặng hành chính lớn"* | *"chưa vào nếp"* · *"đã chuyển sang `asimov-brd`"* · *"tốn quá nhiều công ghi chép"* | 4.11 | `changes/change-logs/IP-037.md`, `IP-002/006-canceled.md` |
+| 2026-12-08 | *"Four steps. One gate after each."* + nhãn *"Gate"* ở mỗi bước | *"You see each answer before you decide on the next step."* + mỗi bước mở bằng câu hỏi của người đọc, nhãn *"You decide"* | 4.1 + 4.15 | `services/source-code-rescue/cyberk-source-code-rescue-en.html` trang 02 |
+| 2026-12-08 | *"Many projects stop after the Check, because their own team can handle what it finds."* | Bỏ. Thay bằng hướng dẫn có nguồn: *"Start with the Check: after 24 hours you know whether your team can handle it, or you need the Audit."* | 4.13 | cùng file, trang 02 |
+| 2026-12-08 | *"Initial audit · Every file, every flow"* | *"Report · How to fix it, and how long it takes"* | 4.1 + 4.3 | cùng file, trang 04 |
 
 > Cả năm ca đầu đều do AI viết ra trong cùng một tuần. Đây là lý do luật này tồn tại.
+
+---
+
+### 4.15 Viết từ phía mình thay vì phía người đọc
+
+| | |
+|---|---|
+| ❌ | *"Four steps. One gate after each."* · *"Audit · A Senior Developer reads the code across nine areas"* · nhãn *"Gate"* trơ trọi |
+| ✅ | *"You see each answer before you decide on the next step."* · mỗi bước mở bằng câu hỏi của người đọc: *"Is it really fixed?"* · nhãn *"You decide"* |
+
+Máy mặc định mô tả quy trình của người bán: bước nào, ai làm, công cụ gì. Người đọc tài liệu khách hàng là founder không đọc code. Họ cần biết mình nhận được gì, mình phải quyết định gì, và mình phải đưa gì. Quy trình nội bộ chỉ nên xuất hiện sau ba điều đó.
+
+**Nhận ra nhanh:** đọc riêng các tiêu đề. Chủ ngữ phần lớn là "we", "Cyberk", "a Senior Developer", hoặc tiêu đề là tên bước nội bộ → đang viết từ phía mình.
+
+Luật áp dụng cụ thể cho brochure và proposal: `services/AGENTS.md` §3.1.
 
 ---
 
@@ -214,6 +270,10 @@ Làm lần lượt. Mỗi bài mất dưới một phút.
 ### Cấm vì cấu trúc
 
 `không chỉ... mà còn` · `không phải là X, mà là Y` · `We don't just... we...` · bộ ba liệt kê
+
+### Cấm vì dịch máy / giọng công văn
+
+`đồng bộ các điểm chạm` · `cổng chặn cứng` · `bật kỷ luật` · `phản kháng ngầm` · `độ dính vận hành` · `tạo cảm giác an toàn giả` · `quán triệt` · `giải quyết triệt để` · `hạ tầng` (khi chỉ nói tới một tab/sheet/file)
 
 ### Cấm vì kịch tính hoá (luật sẵn có trong script-maker)
 
@@ -287,7 +347,7 @@ File này là nguồn duy nhất. Các nơi khác chỉ **trỏ tới**, không 
 
 | Nơi | Nạp khi nào | Trạng thái |
 |---|---|---|
-| `AGENTS.md` (gốc repo) | Mọi AI agent, mọi lúc | ⬜ cần thêm một mục |
+| `AGENTS.md` (gốc repo) | Mọi AI agent, mọi tài liệu (marketing & nội bộ) | ✅ đã trỏ |
 | `skills/script-maker/SKILL.md` | Mỗi phase viết kịch bản | ✅ đã trỏ |
 | Frontmatter mỗi file content | Lúc review trước publish | ⬜ quy ước dưới |
 

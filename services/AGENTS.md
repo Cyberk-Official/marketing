@@ -3,7 +3,7 @@ trigger: glob
 glob: marketing/services/**
 description: Quy tắc cho AI agent khi đọc, viết, sửa mô tả dịch vụ Cyberk
 created-date: 2026-10-06
-updated-date: 2026-11-23
+updated-date: 2026-12-08
 author: neo
 ---
 
@@ -73,6 +73,23 @@ Mọi file trong folder này là nội dung marketing, nên phải theo [writing
 - Trang dịch vụ cho website viết bằng **tiếng Anh**. Ghi chú nội bộ, bản hướng dẫn tiếng Việt (`-vi.md`), file `-message.md` có thể viết tiếng Việt.
 - Không đổi `status` sang `published` khi `voice-check` còn `pending`.
 - Mô tả dịch vụ theo **bài toán dự án đang gặp và kết quả họ muốn**, không theo danh tính người mua (founder, startup, team nhỏ...).
+
+### 3.1 Tài liệu gửi khách: viết từ phía người đọc
+
+Áp dụng cho brochure (`cyberk-*-en.html`), client guide, proposal, deck. Người đọc là founder hoặc C-level không đọc code (xem `skills/docs/audience_profile.md`). Họ đọc để trả lời câu hỏi của chính họ, không để hiểu quy trình nội bộ của Cyberk.
+
+| Luật | ❌ Viết từ phía Cyberk | ✅ Viết từ phía người đọc |
+|---|---|---|
+| Tiêu đề trang/mục nói điều người đọc được hoặc được quyết định | *"Four steps. One gate after each."* | *"You see each answer before you decide on the next step."* |
+| Mỗi bước mở bằng câu hỏi người đọc đang có, rồi mới tới việc Cyberk làm | *"Audit · A Senior Developer reads the code across nine areas"* | *"How do we fix it, and how long will it take?"* → rồi mới tới ai làm gì |
+| Từ nội bộ (gate, phase, round, sprint, milestone) không đứng một mình. Dùng lời của người đọc, hoặc giải thích ngay cạnh | *"Gate: Fixes ready to check"* | *"You decide: when the fixes are ready for us to check"* |
+| Mỗi bước có đủ 3 phần: người đọc nhận được gì, người đọc quyết định gì, Cyberk cần gì từ họ | Chỉ có "What we do" | "What you get" + "You decide" + "What we need from you" |
+| Có ít nhất một câu nói rõ dịch vụ **không** làm gì hoặc giới hạn ở đâu | Cả tài liệu chỉ nói mình làm được | *"We do not promise bug-free software. New features built afterwards can bring new bugs."* |
+| Không khẳng định về khách khác khi chưa có số đo | *"Many projects stop after the Check"* | Bỏ, hoặc trích số thật từ dự án đã làm |
+
+**Kiểm tra nhanh trước khi giao:** đọc riêng các tiêu đề và câu đầu mỗi mục. Nếu chủ ngữ phần lớn là "we", "Cyberk", "a Senior Developer" thì đang viết từ phía mình → viết lại để chủ ngữ hoặc câu hỏi là của người đọc. Sau đó chạy 6 bài kiểm tra của `writing-rules.md` §6.
+
+Ca gốc và các dấu hiệu AI đi kèm được ghi ở `writing-rules.md` §4.15. Ca mới bắt được thì ghi vào đó, không ghi thêm vào đây.
 
 ---
 

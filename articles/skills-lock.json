@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "cyberk-flow": {
+      "source": "cyberk-dev/cyberk-skills",
+      "sourceType": "github",
+      "computedHash": "932991fba27c07a4f7725fef369b2c31fc36bfc868f1b650b6907ccdb851fe8e"
+    }
+  }
+}
